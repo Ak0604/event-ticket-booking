@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm install *)",
+      "Bash(npx jest *)",
+      "Bash(git add *)",
+      "Bash(git commit *)"
+    ]
+  }
+}

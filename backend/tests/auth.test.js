@@ -1,0 +1,29 @@
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+const request = require('supertest');
+const mongoose = require('mongoose');
+const app = require('../src/app');
+
+beforeAll(async () => {
+  await mongoose.connect(process.env.MONGO_URI_TEST);
+});
+
+beforeEach(async () => {
+  const cols = mongoose.connection.collections;
+  for (const key in cols) {
+    await cols[key].deleteMany({});
+  }
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+});
+
+describe('POST /api/auth/register', () => {
+  it('returns 201 when a new user registers', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: 'password123' });
+
+    expect(res.status).toBe(201);
+  });
+});
