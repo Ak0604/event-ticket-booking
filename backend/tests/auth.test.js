@@ -4,7 +4,9 @@ const mongoose = require('mongoose');
 const app = require('../src/app');
 
 beforeAll(async () => {
-  await mongoose.connect(process.env.MONGO_URI_TEST);
+  if (mongoose.connection.readyState === 0) {
+    await mongoose.connect(process.env.MONGO_URI_TEST);
+  }
 });
 
 beforeEach(async () => {
@@ -15,7 +17,7 @@ beforeEach(async () => {
 });
 
 afterAll(async () => {
-  await mongoose.disconnect();
+  // connection kept open for subsequent test files; closed by events.test.js afterAll
 });
 
 describe('POST /api/auth/register', () => {

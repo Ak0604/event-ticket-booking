@@ -7,7 +7,9 @@ const User = require('../src/models/User');
 let adminToken, userToken;
 
 beforeAll(async () => {
-  await mongoose.connect(process.env.MONGO_URI_TEST);
+  if (mongoose.connection.readyState === 0) {
+    await mongoose.connect(process.env.MONGO_URI_TEST);
+  }
 });
 
 beforeEach(async () => {
