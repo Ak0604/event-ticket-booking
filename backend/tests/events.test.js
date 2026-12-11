@@ -135,6 +135,17 @@ describe('GET /api/events/search', () => {
 });
 
 describe('POST /api/events/:id/add-seats', () => {
+  it('returns 400 when seats is 0', async () => {
+    const { body: created } = await postEvent(adminToken, baseEvent());
+
+    const res = await request(app)
+      .post(`/api/events/${created._id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 0 });
+
+    expect(res.status).toBe(400);
+  });
+
   it('returns 200 and updated seatsAvailable when admin adds seats', async () => {
     const { body: created } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 100 });
 
