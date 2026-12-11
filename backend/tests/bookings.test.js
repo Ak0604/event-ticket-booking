@@ -196,4 +196,19 @@ describe('POST /api/bookings/:id/cancel', () => {
 
     expect(res.status).toBe(400);
   });
+
+  it('returns 400 when cancelling after the event has started', async () => {
+    // book against a future event, then directly update it to be in the past to simulate it starting
+    const { body: ev } = await postEvent(adminToken, baseEvent());
+    const { body: booking } = await bookTickets(userToken, ev._id, 1);
+
+    const Event = require('../src/models/Event');
+    await Event.findByIdAndUpdate(ev._id, { dateTime: past() });
+
+    const res = await request(app)
+      .post(`/api/bookings/${booking._id}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(400);
+  });
 });
