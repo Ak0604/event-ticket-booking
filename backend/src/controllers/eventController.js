@@ -35,7 +35,8 @@ async function update(req, res) {
 }
 
 async function remove(req, res) {
-  await deleteEvent(req.params.id);
+  const event = await deleteEvent(req.params.id);
+  if (!event) return res.status(404).json({ message: 'Event not found' });
   res.json({ message: 'Event deleted' });
 }
 
