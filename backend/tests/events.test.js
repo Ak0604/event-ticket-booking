@@ -72,6 +72,17 @@ describe('GET /api/events/search', () => {
     expect(res.body[0].eventCode).toBe('EVT-A');
   });
 
+  it('filters by price range', async () => {
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', ticketPrice: 50 });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', ticketPrice: 200 });
+
+    const res = await request(app).get('/api/events/search?minPrice=10&maxPrice=100');
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].eventCode).toBe('EVT-A');
+  });
+
   it('filters by date range', async () => {
     const d1 = new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(); // tomorrow
     const d2 = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(); // 3 days out
