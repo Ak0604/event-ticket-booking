@@ -129,4 +129,12 @@ describe('POST /api/events/:id/book', () => {
 
     expect(res.status).toBe(400);
   });
+
+  it('returns 404 when booking a non-existent event', async () => {
+    const fakeId = new mongoose.Types.ObjectId();
+
+    const res = await bookTickets(userToken, fakeId, 1);
+
+    expect(res.status).toBe(404);
+  });
 });
