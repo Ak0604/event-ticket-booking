@@ -8,7 +8,7 @@ async function getUpcomingEvents() {
   return Event.find({ dateTime: { $gt: new Date() } });
 }
 
-async function searchEvents({ name, venue, category, startDate, endDate }) {
+async function searchEvents({ name, venue, category, startDate, endDate, minPrice, maxPrice }) {
   const filter = {};
   if (name)     filter.name     = { $regex: name,  $options: 'i' };
   if (venue)    filter.venue    = { $regex: venue, $options: 'i' };
@@ -17,6 +17,11 @@ async function searchEvents({ name, venue, category, startDate, endDate }) {
     filter.dateTime = {};
     if (startDate) filter.dateTime.$gte = new Date(startDate);
     if (endDate)   filter.dateTime.$lte = new Date(endDate);
+  }
+  if (minPrice || maxPrice) {
+    filter.ticketPrice = {};
+    if (minPrice) filter.ticketPrice.$gte = Number(minPrice);
+    if (maxPrice) filter.ticketPrice.$lte = Number(maxPrice);
   }
   return Event.find(filter);
 }
