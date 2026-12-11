@@ -138,3 +138,21 @@ describe('POST /api/events/:id/book', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('GET /api/bookings/me', () => {
+  it('returns only the authenticated users own bookings', async () => {
+    const { body: ev } = await postEvent(adminToken, baseEvent());
+    await bookTickets(userToken, ev._id, 1);
+
+    // register and log in a second user
+    await request(app).post('/api/auth/register').send({ name: 'User2', email: 'user2@example.com', password: 'password123' });
+    const { body: { token: user2Token } } = await request(app).post('/api/auth/login').send({ email: 'user2@example.com', password: 'password123' });
+    await bookTickets(user2Token, ev._id, 1);
+
+    const res = await request(app).get('/api/bookings/me').set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body.length).toBe(1);
+  });
+});
