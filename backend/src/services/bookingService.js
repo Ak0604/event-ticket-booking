@@ -2,6 +2,8 @@ const Booking = require('../models/Booking');
 const Event = require('../models/Event');
 
 async function bookEvent(userId, eventId, tickets) {
+  if (!Number.isInteger(tickets) || tickets < 1)
+    throw { status: 400, message: 'Tickets must be a whole number >= 1' };
   const event = await Event.findById(eventId);
   await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailable: -tickets } });
   return Booking.create({
