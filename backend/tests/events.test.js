@@ -60,6 +60,19 @@ describe('GET /api/events', () => {
   });
 });
 
+describe('GET /api/events/search', () => {
+  it('filters by name (case-insensitive partial match)', async () => {
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', name: 'Rock Concert' });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', name: 'Jazz Night' });
+
+    const res = await request(app).get('/api/events/search?name=rock');
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].eventCode).toBe('EVT-A');
+  });
+});
+
 describe('POST /api/events', () => {
   it('returns 201 and the created event when admin creates an event', async () => {
     const res = await request(app)
