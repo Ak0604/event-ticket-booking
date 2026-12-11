@@ -134,6 +134,20 @@ describe('GET /api/events/search', () => {
   });
 });
 
+describe('PUT /api/events/:id', () => {
+  it('returns 200 and the updated event when admin updates an event', async () => {
+    const { body: created } = await postEvent(adminToken, baseEvent());
+
+    const res = await request(app)
+      .put(`/api/events/${created._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Updated Concert' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.name).toBe('Updated Concert');
+  });
+});
+
 describe('POST /api/events', () => {
   it('returns 201 and the created event when admin creates an event', async () => {
     const res = await request(app)
