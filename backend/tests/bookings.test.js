@@ -111,4 +111,14 @@ describe('POST /api/events/:id/book', () => {
     const { body: events } = await request(app).get('/api/events');
     expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(10);
   });
+
+  it('returns 400 when tickets exceed seatsAvailable and seats do not change', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 5 });
+
+    const res = await bookTickets(userToken, ev._id, 10);
+
+    expect(res.status).toBe(400);
+    const { body: events } = await request(app).get('/api/events');
+    expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(5);
+  });
 });
