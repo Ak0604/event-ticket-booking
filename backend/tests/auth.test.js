@@ -62,4 +62,16 @@ describe('POST /api/auth/login', () => {
     expect(res.status).toBe(200);
     expect(res.body.token).toBeDefined();
   });
+
+  it('returns 401 with a wrong password', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: 'password123' });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'alice@example.com', password: 'wrongpassword' });
+
+    expect(res.status).toBe(401);
+  });
 });
