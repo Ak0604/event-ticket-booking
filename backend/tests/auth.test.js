@@ -48,3 +48,18 @@ describe('POST /api/auth/register', () => {
     expect(res.body.message).toMatch(/already/i);
   });
 });
+
+describe('POST /api/auth/login', () => {
+  it('returns 200 and a token with correct credentials', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: 'password123' });
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'alice@example.com', password: 'password123' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.token).toBeDefined();
+  });
+});
