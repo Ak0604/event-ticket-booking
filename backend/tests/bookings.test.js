@@ -81,4 +81,34 @@ describe('POST /api/events/:id/book', () => {
     const stored = await Booking.findById(b._id);
     expect(stored.totalPrice).toBe(200);
   });
+
+  it('returns 400 for 0 tickets and seats do not change', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 10 });
+
+    const res = await bookTickets(userToken, ev._id, 0);
+
+    expect(res.status).toBe(400);
+    const { body: events } = await request(app).get('/api/events');
+    expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(10);
+  });
+
+  it('returns 400 for negative tickets and seats do not change', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 10 });
+
+    const res = await bookTickets(userToken, ev._id, -1);
+
+    expect(res.status).toBe(400);
+    const { body: events } = await request(app).get('/api/events');
+    expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(10);
+  });
+
+  it('returns 400 for decimal tickets and seats do not change', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 10 });
+
+    const res = await bookTickets(userToken, ev._id, 1.5);
+
+    expect(res.status).toBe(400);
+    const { body: events } = await request(app).get('/api/events');
+    expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(10);
+  });
 });
