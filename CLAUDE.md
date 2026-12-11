@@ -27,6 +27,7 @@ Do not write implementation code before its test exists and has been seen failin
 - Every commit where AI helped must end with two blank lines, one line on how AI was used, then:
   `Co-authored-by: Claude <noreply@anthropic.com>`
 - Ask me before committing; never push without asking.
+- Shell rules: never use `cd` or `Set-Location`. Run git as `git -C "C:/Users/athar/Music/event-ticket-booking" <command>` with add and commit as separate commands. Run tests as `npm test --prefix backend` from the project root.
 
 ## Stack
 

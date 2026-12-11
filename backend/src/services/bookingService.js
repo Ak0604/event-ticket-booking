@@ -9,9 +9,14 @@ async function bookEvent(userId, eventId, tickets) {
     throw { status: 404, message: 'Event not found' };
   if (event.dateTime <= new Date())
     throw { status: 400, message: 'Event has already started' };
-  if (event.seatsAvailable < tickets)
+  // atomic: condition + decrement in one operation prevents oversell under concurrent requests
+  const updated = await Event.findOneAndUpdate(
+    { _id: eventId, seatsAvailable: { $gte: tickets } },
+    { $inc: { seatsAvailable: -tickets } },
+    { returnDocument: 'after' }
+  );
+  if (!updated)
     throw { status: 400, message: 'Not enough seats available' };
-  await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailable: -tickets } });
   return Booking.create({
     user: userId,
     event: eventId,
