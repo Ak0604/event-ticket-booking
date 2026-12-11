@@ -2,8 +2,8 @@ const { registerUser, loginUser } = require('../services/authService');
 
 async function register(req, res) {
   try {
-    await registerUser(req.body);
-    res.status(201).json({ message: 'User registered' });
+    const { token, user } = await registerUser(req.body);
+    res.status(201).json({ token, user });
   } catch (err) {
     if (err.code === 11000) {
       return res.status(400).json({ message: 'Email already exists' });
