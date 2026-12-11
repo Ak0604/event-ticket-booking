@@ -211,6 +211,24 @@ describe('POST /api/bookings/:id/cancel', () => {
 
     expect(res.status).toBe(400);
   });
+
+  it('returns 404 when cancelling a non-existent booking id', async () => {
+    const fakeId = new mongoose.Types.ObjectId();
+
+    const res = await request(app)
+      .post(`/api/bookings/${fakeId}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for an invalid booking id format', async () => {
+    const res = await request(app)
+      .post('/api/bookings/not-a-valid-id/cancel')
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(404);
+  });
 });
 
 describe('concurrent booking', () => {
