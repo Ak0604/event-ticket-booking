@@ -134,6 +134,18 @@ describe('GET /api/events/search', () => {
   });
 });
 
+describe('DELETE /api/events/:id', () => {
+  it('returns 200 when admin deletes an event', async () => {
+    const { body: created } = await postEvent(adminToken, baseEvent());
+
+    const res = await request(app)
+      .delete(`/api/events/${created._id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(200);
+  });
+});
+
 describe('PUT /api/events/:id', () => {
   it('returns 400 when updating to an eventCode that already exists', async () => {
     await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A' });
