@@ -134,6 +134,20 @@ describe('GET /api/events/search', () => {
   });
 });
 
+describe('POST /api/events/:id/add-seats', () => {
+  it('returns 200 and updated seatsAvailable when admin adds seats', async () => {
+    const { body: created } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 100 });
+
+    const res = await request(app)
+      .post(`/api/events/${created._id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 50 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.seatsAvailable).toBe(150);
+  });
+});
+
 describe('DELETE /api/events/:id', () => {
   it('returns 404 when deleting a non-existent event', async () => {
     const fakeId = new (require('mongoose').Types.ObjectId)();
