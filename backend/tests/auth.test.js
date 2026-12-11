@@ -26,4 +26,17 @@ describe('POST /api/auth/register', () => {
 
     expect(res.status).toBe(201);
   });
+
+  it('returns 400 when email already exists', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: 'password123' });
+
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: 'password123' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/already/i);
+  });
 });
