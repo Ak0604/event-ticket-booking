@@ -16,9 +16,6 @@ beforeEach(async () => {
   }
 });
 
-afterAll(async () => {
-  // connection kept open for subsequent test files; closed by events.test.js afterAll
-});
 
 describe('POST /api/auth/register', () => {
   it('returns 201 when a new user registers', async () => {
