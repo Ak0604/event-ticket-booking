@@ -34,4 +34,8 @@ async function deleteEvent(id) {
   return Event.findByIdAndDelete(id);
 }
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
+async function addSeats(id, seats) {
+  return Event.findByIdAndUpdate(id, { $inc: { seatsAvailable: seats } }, { returnDocument: 'after' });
+}
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats };

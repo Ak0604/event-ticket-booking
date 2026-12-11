@@ -1,4 +1,4 @@
-const { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent } = require('../services/eventService');
+const { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats } = require('../services/eventService');
 
 function handleEventError(err, res) {
   if (err.code === 11000) return res.status(400).json({ message: 'Event code already exists' });
@@ -40,4 +40,9 @@ async function remove(req, res) {
   res.json({ message: 'Event deleted' });
 }
 
-module.exports = { create, listUpcoming, search, update, remove };
+async function addSeatsHandler(req, res) {
+  const event = await addSeats(req.params.id, req.body.seats);
+  res.json(event);
+}
+
+module.exports = { create, listUpcoming, search, update, remove, addSeatsHandler };
