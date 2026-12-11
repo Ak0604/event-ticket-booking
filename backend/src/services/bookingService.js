@@ -30,6 +30,8 @@ async function cancelBooking(userId, bookingId) {
     throw { status: 404, message: 'Booking not found' };
   if (booking.user.toString() !== userId.toString())
     throw { status: 403, message: 'Not your booking' };
+  if (booking.status === 'cancelled')
+    throw { status: 400, message: 'Booking already cancelled' };
   booking.status = 'cancelled';
   await Event.findByIdAndUpdate(booking.event._id, { $inc: { seatsAvailable: booking.tickets } });
   return booking.save();
