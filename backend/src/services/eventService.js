@@ -30,4 +30,8 @@ async function updateEvent(id, data) {
   return Event.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true });
 }
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent };
+async function deleteEvent(id) {
+  return Event.findByIdAndDelete(id);
+}
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent };
