@@ -1,0 +1,57 @@
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+const request = require('supertest');
+const mongoose = require('mongoose');
+const app = require('../src/app');
+const User = require('../src/models/User');
+
+let adminToken, userToken;
+
+beforeAll(async () => {
+  await mongoose.connect(process.env.MONGO_URI_TEST);
+});
+
+beforeEach(async () => {
+  const cols = mongoose.connection.collections;
+  for (const key in cols) await cols[key].deleteMany({});
+
+  await request(app).post('/api/auth/register')
+    .send({ name: 'Admin', email: 'admin@example.com', password: 'password123' });
+  await User.findOneAndUpdate({ email: 'admin@example.com' }, { role: 'admin' });
+
+  await request(app).post('/api/auth/register')
+    .send({ name: 'User', email: 'user@example.com', password: 'password123' });
+
+  ({ body: { token: adminToken } } = await request(app).post('/api/auth/login')
+    .send({ email: 'admin@example.com', password: 'password123' }));
+  ({ body: { token: userToken } } = await request(app).post('/api/auth/login')
+    .send({ email: 'user@example.com', password: 'password123' }));
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+});
+
+const future = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+const past   = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+const baseEvent = () => ({
+  eventCode: 'EVT001',
+  name: 'Rock Concert',
+  venue: 'Madison Square Garden',
+  category: 'concert',
+  dateTime: future(),
+  ticketPrice: 100,
+  seatsAvailable: 500,
+});
+
+describe('POST /api/events', () => {
+  it('returns 201 and the created event when admin creates an event', async () => {
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(baseEvent());
+
+    expect(res.status).toBe(201);
+    expect(res.body.eventCode).toBe('EVT001');
+  });
+});
