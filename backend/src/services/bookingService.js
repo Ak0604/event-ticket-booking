@@ -1,4 +1,3 @@
-const mongoose = require('mongoose');
 const Booking = require('../models/Booking');
 const Event = require('../models/Event');
 
@@ -31,8 +30,6 @@ async function getMyBookings(userId) {
 }
 
 async function cancelBooking(userId, bookingId) {
-  if (!mongoose.isValidObjectId(bookingId))
-    throw { status: 404, message: 'Booking not found' };
   const booking = await Booking.findById(bookingId).populate('event');
   if (!booking)
     throw { status: 404, message: 'Booking not found' };
