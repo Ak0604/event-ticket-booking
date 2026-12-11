@@ -1,10 +1,12 @@
 const express = require('express');
 const authRouter = require('./routes/auth');
 const bookingsRouter = require('./routes/bookings');
+const eventsRouter = require('./routes/events');
 
 const app = express();
 app.use(express.json());
 app.use('/api/auth', authRouter);
 app.use('/api/bookings', bookingsRouter);
+app.use('/api/events', eventsRouter);
 
 module.exports = app;
