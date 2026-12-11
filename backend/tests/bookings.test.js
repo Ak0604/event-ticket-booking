@@ -3,6 +3,7 @@ const request = require('supertest');
 const mongoose = require('mongoose');
 const app = require('../src/app');
 const User = require('../src/models/User');
+const Booking = require('../src/models/Booking');
 
 let adminToken, userToken;
 
@@ -69,5 +70,15 @@ describe('POST /api/events/:id/book', () => {
 
     const { body: events } = await request(app).get('/api/events');
     expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(7);
+  });
+
+  it('totalPrice is locked at booking time and unchanged if event price changes', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), ticketPrice: 100 });
+    const { body: b } = await bookTickets(userToken, ev._id, 2);
+
+    await request(app).put(`/api/events/${ev._id}`).set('Authorization', `Bearer ${adminToken}`).send({ ticketPrice: 999 });
+
+    const stored = await Booking.findById(b._id);
+    expect(stored.totalPrice).toBe(200);
   });
 });
