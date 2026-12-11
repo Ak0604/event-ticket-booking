@@ -71,6 +71,17 @@ describe('GET /api/events/search', () => {
     expect(res.body.length).toBe(1);
     expect(res.body[0].eventCode).toBe('EVT-A');
   });
+
+  it('filters by venue', async () => {
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', venue: 'Madison Square Garden' });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', venue: 'Royal Albert Hall' });
+
+    const res = await request(app).get('/api/events/search?venue=madison');
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].eventCode).toBe('EVT-A');
+  });
 });
 
 describe('POST /api/events', () => {
