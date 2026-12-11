@@ -26,4 +26,8 @@ async function searchEvents({ name, venue, category, startDate, endDate, minPric
   return Event.find(filter);
 }
 
-module.exports = { createEvent, getUpcomingEvents, searchEvents };
+async function updateEvent(id, data) {
+  return Event.findByIdAndUpdate(id, data, { returnDocument: 'after', runValidators: true });
+}
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents, updateEvent };
