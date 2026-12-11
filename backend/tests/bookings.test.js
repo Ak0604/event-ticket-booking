@@ -232,19 +232,17 @@ describe('POST /api/bookings/:id/cancel', () => {
 });
 
 describe('concurrent booking', () => {
-  it('two simultaneous bookings for the last seat cannot oversell', async () => {
-    await request(app).post('/api/auth/register').send({ name: 'User2', email: 'user2@example.com', password: 'password123' });
-    const { body: { token: user2Token } } = await request(app).post('/api/auth/login').send({ email: 'user2@example.com', password: 'password123' });
+  it('exactly 3 of 10 concurrent bookings succeed when only 3 seats remain', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 3 });
 
-    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 1 });
+    const results = await Promise.all(
+      Array.from({ length: 10 }, () => bookTickets(userToken, ev._id, 1))
+    );
 
-    const [r1, r2] = await Promise.all([
-      bookTickets(userToken,  ev._id, 1),
-      bookTickets(user2Token, ev._id, 1),
-    ]);
-
-    const statuses = [r1.status, r2.status].sort((a, b) => a - b);
-    expect(statuses).toEqual([201, 400]);
+    const successes = results.filter(r => r.status === 201).length;
+    const failures  = results.filter(r => r.status === 400).length;
+    expect(successes).toBe(3);
+    expect(failures).toBe(7);
 
     const Event = require('../src/models/Event');
     const updated = await Event.findById(ev._id);
