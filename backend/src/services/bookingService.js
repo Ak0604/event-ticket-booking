@@ -20,4 +20,8 @@ async function bookEvent(userId, eventId, tickets) {
   });
 }
 
-module.exports = { bookEvent };
+async function getMyBookings(userId) {
+  return Booking.find({ user: userId });
+}
+
+module.exports = { bookEvent, getMyBookings };

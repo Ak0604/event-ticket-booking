@@ -1,9 +1,9 @@
 const { Router } = require('express');
 const authenticate = require('../middleware/authenticate');
+const { myBookings } = require('../controllers/bookingController');
 
 const router = Router();
 
-// shortcut: stub only; full booking logic added in bookings feature
-router.get('/me', authenticate, (req, res) => res.json({ bookings: [] }));
+router.get('/me', authenticate, myBookings);
 
 module.exports = router;
