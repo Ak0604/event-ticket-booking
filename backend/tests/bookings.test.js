@@ -172,4 +172,18 @@ describe('POST /api/bookings/:id/cancel', () => {
     const { body: events } = await request(app).get('/api/events');
     expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(10);
   });
+
+  it('returns 403 when another user tries to cancel someone elses booking', async () => {
+    const { body: ev } = await postEvent(adminToken, baseEvent());
+    const { body: booking } = await bookTickets(userToken, ev._id, 1);
+
+    await request(app).post('/api/auth/register').send({ name: 'User2', email: 'user2@example.com', password: 'password123' });
+    const { body: { token: user2Token } } = await request(app).post('/api/auth/login').send({ email: 'user2@example.com', password: 'password123' });
+
+    const res = await request(app)
+      .post(`/api/bookings/${booking._id}/cancel`)
+      .set('Authorization', `Bearer ${user2Token}`);
+
+    expect(res.status).toBe(403);
+  });
 });
