@@ -8,4 +8,10 @@ async function getUpcomingEvents() {
   return Event.find({ dateTime: { $gt: new Date() } });
 }
 
-module.exports = { createEvent, getUpcomingEvents };
+async function searchEvents({ name }) {
+  const filter = {};
+  if (name) filter.name = { $regex: name, $options: 'i' };
+  return Event.find(filter);
+}
+
+module.exports = { createEvent, getUpcomingEvents, searchEvents };
