@@ -135,6 +135,19 @@ describe('GET /api/events/search', () => {
 });
 
 describe('PUT /api/events/:id', () => {
+  it('returns 400 when updating to an eventCode that already exists', async () => {
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A' });
+    const { body: second } = await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B' });
+
+    const res = await request(app)
+      .put(`/api/events/${second._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ eventCode: 'EVT-A' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/already/i);
+  });
+
   it('returns 200 and the updated event when admin updates an event', async () => {
     const { body: created } = await postEvent(adminToken, baseEvent());
 
