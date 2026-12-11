@@ -81,4 +81,21 @@ describe('protected routes', () => {
     const res = await request(app).get('/api/bookings/me');
     expect(res.status).toBe(401);
   });
+
+  it('returns 403 when a non-admin user accesses an admin route', async () => {
+    await request(app)
+      .post('/api/auth/register')
+      .send({ name: 'Alice', email: 'alice@example.com', password: 'password123' });
+
+    const { body } = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'alice@example.com', password: 'password123' });
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${body.token}`)
+      .send({});
+
+    expect(res.status).toBe(403);
+  });
 });
