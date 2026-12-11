@@ -44,6 +44,22 @@ const baseEvent = () => ({
   seatsAvailable: 500,
 });
 
+const postEvent = (token, data) =>
+  request(app).post('/api/events').set('Authorization', `Bearer ${token}`).send(data);
+
+describe('GET /api/events', () => {
+  it('returns only upcoming events', async () => {
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-PAST', dateTime: past() });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-FUTURE', dateTime: future() });
+
+    const res = await request(app).get('/api/events');
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].eventCode).toBe('EVT-FUTURE');
+  });
+});
+
 describe('POST /api/events', () => {
   it('returns 201 and the created event when admin creates an event', async () => {
     const res = await request(app)
