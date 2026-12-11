@@ -1,0 +1,64 @@
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+const request = require('supertest');
+const mongoose = require('mongoose');
+const app = require('../src/app');
+const User = require('../src/models/User');
+
+let adminToken, userToken;
+
+beforeAll(async () => {
+  if (mongoose.connection.readyState === 0) {
+    await mongoose.connect(process.env.MONGO_URI_TEST);
+  }
+});
+
+beforeEach(async () => {
+  const cols = mongoose.connection.collections;
+  for (const key in cols) await cols[key].deleteMany({});
+
+  await request(app).post('/api/auth/register').send({ name: 'Admin', email: 'admin@example.com', password: 'password123' });
+  await User.findOneAndUpdate({ email: 'admin@example.com' }, { role: 'admin' });
+  await request(app).post('/api/auth/register').send({ name: 'User1', email: 'user1@example.com', password: 'password123' });
+
+  ({ body: { token: adminToken } } = await request(app).post('/api/auth/login').send({ email: 'admin@example.com', password: 'password123' }));
+  ({ body: { token: userToken } } = await request(app).post('/api/auth/login').send({ email: 'user1@example.com', password: 'password123' }));
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+});
+
+const future = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+const past   = () => new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+
+const baseEvent = () => ({
+  eventCode: 'EVT001',
+  name: 'Rock Concert',
+  venue: 'Madison Square Garden',
+  category: 'concert',
+  dateTime: future(),
+  ticketPrice: 100,
+  seatsAvailable: 50,
+});
+
+const postEvent = (token, data) =>
+  request(app).post('/api/events').set('Authorization', `Bearer ${token}`).send(data);
+
+const bookTickets = (token, eventId, n) =>
+  request(app).post(`/api/events/${eventId}/book`).set('Authorization', `Bearer ${token}`).send({ tickets: n });
+
+describe('POST /api/events/:id/book', () => {
+  it('returns 201 with booking fields when user books tickets', async () => {
+    const { body: ev } = await postEvent(adminToken, baseEvent());
+
+    const res = await bookTickets(userToken, ev._id, 2);
+
+    expect(res.status).toBe(201);
+    expect(res.body.tickets).toBe(2);
+    expect(res.body.totalPrice).toBe(200);
+    expect(res.body.status).toBe('confirmed');
+    expect(res.body.bookedAt).toBeDefined();
+    expect(res.body.event).toBeDefined();
+    expect(res.body.user).toBeDefined();
+  });
+});
