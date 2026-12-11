@@ -1,4 +1,4 @@
-const { registerUser } = require('../services/authService');
+const { registerUser, loginUser } = require('../services/authService');
 
 async function register(req, res) {
   try {
@@ -15,4 +15,13 @@ async function register(req, res) {
   }
 }
 
-module.exports = { register };
+async function login(req, res) {
+  try {
+    const result = await loginUser(req.body);
+    res.status(200).json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ message: err.message });
+  }
+}
+
+module.exports = { register, login };
