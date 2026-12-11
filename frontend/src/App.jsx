@@ -4,6 +4,7 @@ import BookingModal from './components/BookingModal'
 import Navbar from './components/Navbar'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import Admin from './pages/Admin'
 import Events from './pages/Events'
 import Login from './pages/Login'
 import MyBookings from './pages/MyBookings'
@@ -37,6 +38,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <MyBookings />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute adminOnly>
+              <Admin />
             </ProtectedRoute>
           }
         />
