@@ -72,6 +72,18 @@ describe('GET /api/events/search', () => {
     expect(res.body[0].eventCode).toBe('EVT-A');
   });
 
+  it('filters by multiple criteria combined', async () => {
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', name: 'Rock Concert', category: 'concert', ticketPrice: 50 });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', name: 'Rock Concert', category: 'concert', ticketPrice: 200 });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-C', name: 'Jazz Night',   category: 'concert', ticketPrice: 50 });
+
+    const res = await request(app).get('/api/events/search?name=rock&category=concert&maxPrice=100');
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].eventCode).toBe('EVT-A');
+  });
+
   it('filters by price range', async () => {
     await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', ticketPrice: 50 });
     await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', ticketPrice: 200 });
