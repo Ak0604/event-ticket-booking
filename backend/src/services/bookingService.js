@@ -24,4 +24,13 @@ async function getMyBookings(userId) {
   return Booking.find({ user: userId });
 }
 
-module.exports = { bookEvent, getMyBookings };
+async function cancelBooking(userId, bookingId) {
+  const booking = await Booking.findById(bookingId).populate('event');
+  if (!booking)
+    throw { status: 404, message: 'Booking not found' };
+  booking.status = 'cancelled';
+  await Event.findByIdAndUpdate(booking.event._id, { $inc: { seatsAvailable: booking.tickets } });
+  return booking.save();
+}
+
+module.exports = { bookEvent, getMyBookings, cancelBooking };

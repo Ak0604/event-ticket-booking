@@ -1,4 +1,4 @@
-const { bookEvent, getMyBookings } = require('../services/bookingService');
+const { bookEvent, getMyBookings, cancelBooking } = require('../services/bookingService');
 
 async function book(req, res) {
   try {
@@ -14,4 +14,13 @@ async function myBookings(req, res) {
   res.json(bookings);
 }
 
-module.exports = { book, myBookings };
+async function cancel(req, res) {
+  try {
+    const booking = await cancelBooking(req.user.id, req.params.id);
+    res.json(booking);
+  } catch (err) {
+    res.status(err.status || 500).json({ message: err.message });
+  }
+}
+
+module.exports = { book, myBookings, cancel };
