@@ -61,4 +61,13 @@ describe('POST /api/events/:id/book', () => {
     expect(res.body.event).toBeDefined();
     expect(res.body.user).toBeDefined();
   });
+
+  it('decreases seatsAvailable by the number of tickets booked', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 10 });
+
+    await bookTickets(userToken, ev._id, 3);
+
+    const { body: events } = await request(app).get('/api/events');
+    expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(7);
+  });
 });
