@@ -121,4 +121,12 @@ describe('POST /api/events/:id/book', () => {
     const { body: events } = await request(app).get('/api/events');
     expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(5);
   });
+
+  it('returns 400 when booking an event that has already started', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), dateTime: past() });
+
+    const res = await bookTickets(userToken, ev._id, 1);
+
+    expect(res.status).toBe(400);
+  });
 });
