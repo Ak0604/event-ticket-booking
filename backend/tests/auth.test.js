@@ -75,3 +75,10 @@ describe('POST /api/auth/login', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('protected routes', () => {
+  it('returns 401 when no token is provided', async () => {
+    const res = await request(app).get('/api/bookings/me');
+    expect(res.status).toBe(401);
+  });
+});
