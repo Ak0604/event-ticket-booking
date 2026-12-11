@@ -156,3 +156,20 @@ describe('GET /api/bookings/me', () => {
     expect(res.body.length).toBe(1);
   });
 });
+
+describe('POST /api/bookings/:id/cancel', () => {
+  it('owner can cancel: status becomes cancelled and seats are restored', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), seatsAvailable: 10 });
+    const { body: booking } = await bookTickets(userToken, ev._id, 3);
+
+    const res = await request(app)
+      .post(`/api/bookings/${booking._id}/cancel`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('cancelled');
+
+    const { body: events } = await request(app).get('/api/events');
+    expect(events.find(e => e._id === ev._id).seatsAvailable).toBe(10);
+  });
+});
