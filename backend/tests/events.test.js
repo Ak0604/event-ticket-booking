@@ -274,3 +274,36 @@ describe('POST /api/events', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('malformed :id returns 404', () => {
+  it('PUT /api/events/:id returns 404 for a malformed id', async () => {
+    const res = await request(app)
+      .put('/api/events/not-a-valid-id')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Updated' });
+    expect(res.status).toBe(404);
+  });
+
+  it('DELETE /api/events/:id returns 404 for a malformed id', async () => {
+    const res = await request(app)
+      .delete('/api/events/not-a-valid-id')
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(res.status).toBe(404);
+  });
+
+  it('POST /api/events/:id/add-seats returns 404 for a malformed id', async () => {
+    const res = await request(app)
+      .post('/api/events/not-a-valid-id/add-seats')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 1 });
+    expect(res.status).toBe(404);
+  });
+
+  it('POST /api/events/:id/book returns 404 for a malformed id', async () => {
+    const res = await request(app)
+      .post('/api/events/not-a-valid-id/book')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ tickets: 1 });
+    expect(res.status).toBe(404);
+  });
+});
