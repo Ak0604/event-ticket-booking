@@ -26,7 +26,7 @@ async function bookEvent(userId, eventId, tickets) {
 }
 
 async function getMyBookings(userId) {
-  return Booking.find({ user: userId });
+  return Booking.find({ user: userId }).populate('event');
 }
 
 async function cancelBooking(userId, bookingId) {

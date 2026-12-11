@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
 import Events from './pages/Events'
 import Login from './pages/Login'
+import MyBookings from './pages/MyBookings'
 import Register from './pages/Register'
 
 function AppRoutes() {
@@ -28,6 +29,14 @@ function AppRoutes() {
           element={
             <ProtectedRoute>
               <Events key={refreshKey} onBook={setBookingEvent} />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/bookings"
+          element={
+            <ProtectedRoute>
+              <MyBookings />
             </ProtectedRoute>
           }
         />
