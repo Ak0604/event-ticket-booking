@@ -4,4 +4,8 @@ async function createEvent(data) {
   return Event.create(data);
 }
 
-module.exports = { createEvent };
+async function getUpcomingEvents() {
+  return Event.find({ dateTime: { $gt: new Date() } });
+}
+
+module.exports = { createEvent, getUpcomingEvents };

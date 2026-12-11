@@ -1,4 +1,4 @@
-const { createEvent } = require('../services/eventService');
+const { createEvent, getUpcomingEvents } = require('../services/eventService');
 
 function handleEventError(err, res) {
   if (err.code === 11000) return res.status(400).json({ message: 'Event code already exists' });
@@ -15,4 +15,9 @@ async function create(req, res) {
   }
 }
 
-module.exports = { create };
+async function listUpcoming(req, res) {
+  const events = await getUpcomingEvents();
+  res.json(events);
+}
+
+module.exports = { create, listUpcoming };
