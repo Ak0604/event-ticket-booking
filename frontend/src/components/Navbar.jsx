@@ -13,7 +13,7 @@ export default function Navbar() {
   return (
     <nav className="bg-indigo-700 text-white px-6 py-3 flex items-center justify-between shadow">
       <Link to="/" className="text-xl font-bold tracking-tight">TicketBooking</Link>
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex flex-wrap items-center gap-3 text-sm">
         {token ? (
           <>
             <Link to="/bookings" className="hover:text-indigo-200 transition-colors">My Bookings</Link>

@@ -83,6 +83,7 @@ export default function Events({ onBook }) {
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8">
+      <h1 className="text-2xl font-bold text-gray-900 mb-6">Upcoming Events</h1>
       {/* Search / filter bar */}
       <form onSubmit={handleSearch} className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-8 grid grid-cols-2 md:grid-cols-4 gap-3">
         <input placeholder="Name" value={filters.name} onChange={e => setFilter('name', e.target.value)}
