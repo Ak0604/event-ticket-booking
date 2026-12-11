@@ -27,6 +27,14 @@ describe('POST /api/auth/register', () => {
     expect(res.status).toBe(201);
   });
 
+  it('returns 400 when required fields are missing', async () => {
+    const res = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'bob@example.com' });
+
+    expect(res.status).toBe(400);
+  });
+
   it('returns 400 when email already exists', async () => {
     await request(app)
       .post('/api/auth/register')
