@@ -135,6 +135,16 @@ describe('GET /api/events/search', () => {
 });
 
 describe('DELETE /api/events/:id', () => {
+  it('returns 404 when deleting a non-existent event', async () => {
+    const fakeId = new (require('mongoose').Types.ObjectId)();
+
+    const res = await request(app)
+      .delete(`/api/events/${fakeId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(res.status).toBe(404);
+  });
+
   it('returns 200 when admin deletes an event', async () => {
     const { body: created } = await postEvent(adminToken, baseEvent());
 
