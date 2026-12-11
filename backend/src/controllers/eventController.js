@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { createEvent, getUpcomingEvents, searchEvents, updateEvent, deleteEvent, addSeats } = require('../services/eventService');
 
 function handleEventError(err, res) {
@@ -26,6 +27,7 @@ async function search(req, res) {
 }
 
 async function update(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Not found' });
   try {
     const event = await updateEvent(req.params.id, req.body);
     res.json(event);
@@ -35,12 +37,14 @@ async function update(req, res) {
 }
 
 async function remove(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Not found' });
   const event = await deleteEvent(req.params.id);
   if (!event) return res.status(404).json({ message: 'Event not found' });
   res.json({ message: 'Event deleted' });
 }
 
 async function addSeatsHandler(req, res) {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Not found' });
   const seats = req.body.seats;
   if (!Number.isInteger(seats) || seats < 1) {
     return res.status(400).json({ message: 'seats must be a whole number ≥ 1' });
