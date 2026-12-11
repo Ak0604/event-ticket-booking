@@ -186,4 +186,14 @@ describe('POST /api/bookings/:id/cancel', () => {
 
     expect(res.status).toBe(403);
   });
+
+  it('returns 400 when cancelling an already cancelled booking', async () => {
+    const { body: ev } = await postEvent(adminToken, baseEvent());
+    const { body: booking } = await bookTickets(userToken, ev._id, 1);
+
+    await request(app).post(`/api/bookings/${booking._id}/cancel`).set('Authorization', `Bearer ${userToken}`);
+    const res = await request(app).post(`/api/bookings/${booking._id}/cancel`).set('Authorization', `Bearer ${userToken}`);
+
+    expect(res.status).toBe(400);
+  });
 });
