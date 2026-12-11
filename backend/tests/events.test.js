@@ -72,6 +72,22 @@ describe('GET /api/events/search', () => {
     expect(res.body[0].eventCode).toBe('EVT-A');
   });
 
+  it('filters by date range', async () => {
+    const d1 = new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(); // tomorrow
+    const d2 = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(); // 3 days out
+    const d3 = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(); // 10 days out
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', dateTime: d2 });
+    await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', dateTime: d3 });
+
+    const startDate = d1;
+    const endDate   = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(); // 5 days out
+    const res = await request(app).get(`/api/events/search?startDate=${startDate}&endDate=${endDate}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.length).toBe(1);
+    expect(res.body[0].eventCode).toBe('EVT-A');
+  });
+
   it('filters by category', async () => {
     await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-A', category: 'concert' });
     await postEvent(adminToken, { ...baseEvent(), eventCode: 'EVT-B', category: 'conference' });
