@@ -2,6 +2,7 @@ import { Route, BrowserRouter as Router, Routes } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
+import Events from './pages/Events'
 import Login from './pages/Login'
 import Register from './pages/Register'
 
@@ -17,7 +18,7 @@ function App() {
             path="/"
             element={
               <ProtectedRoute>
-                <div className="p-8 text-gray-600">Events dashboard coming soon</div>
+                <Events onBook={() => {}} />
               </ProtectedRoute>
             }
           />
