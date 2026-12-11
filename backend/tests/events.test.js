@@ -54,4 +54,46 @@ describe('POST /api/events', () => {
     expect(res.status).toBe(201);
     expect(res.body.eventCode).toBe('EVT001');
   });
+
+  it('returns 400 when eventCode already exists', async () => {
+    await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(baseEvent());
+
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ...baseEvent(), name: 'Different Event' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toMatch(/already/i);
+  });
+
+  it('returns 403 when a normal user tries to create an event', async () => {
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${userToken}`)
+      .send(baseEvent());
+
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 400 for an invalid category', async () => {
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ...baseEvent(), category: 'festival' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 400 when required fields are missing', async () => {
+    const res = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ eventCode: 'EVT001', name: 'Incomplete' });
+
+    expect(res.status).toBe(400);
+  });
 });
