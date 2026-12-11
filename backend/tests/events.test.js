@@ -135,6 +135,17 @@ describe('GET /api/events/search', () => {
 });
 
 describe('POST /api/events/:id/add-seats', () => {
+  it('returns 400 when seats is a decimal', async () => {
+    const { body: created } = await postEvent(adminToken, baseEvent());
+
+    const res = await request(app)
+      .post(`/api/events/${created._id}/add-seats`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seats: 1.5 });
+
+    expect(res.status).toBe(400);
+  });
+
   it('returns 400 when seats is 0', async () => {
     const { body: created } = await postEvent(adminToken, baseEvent());
 

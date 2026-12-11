@@ -41,7 +41,11 @@ async function remove(req, res) {
 }
 
 async function addSeatsHandler(req, res) {
-  const event = await addSeats(req.params.id, req.body.seats);
+  const seats = req.body.seats;
+  if (!Number.isInteger(seats) || seats < 1) {
+    return res.status(400).json({ message: 'seats must be a whole number ≥ 1' });
+  }
+  const event = await addSeats(req.params.id, seats);
   res.json(event);
 }
 
