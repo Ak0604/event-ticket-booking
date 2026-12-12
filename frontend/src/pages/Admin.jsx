@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import client from '../api/client'
 import { formatPrice, formatDateTime } from '../utils/format'
 
@@ -175,6 +176,7 @@ export default function Admin() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
+      <Link to="/" className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:text-indigo-800 mb-6">← Back to Home</Link>
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-bold text-gray-900">Admin — Events</h1>
         <button onClick={() => { setShowCreate(s => !s); setEditing(null) }}

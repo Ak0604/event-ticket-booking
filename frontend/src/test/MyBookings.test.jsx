@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 
@@ -32,13 +33,13 @@ function makeBooking(overrides = {}) {
 describe('Cancel button visibility', () => {
   it('shows Cancel for a confirmed booking with a future event', async () => {
     client.get.mockResolvedValueOnce({ data: [makeBooking()] })
-    await act(async () => render(<MyBookings />))
+    await act(async () => render(<MemoryRouter><MyBookings /></MemoryRouter>))
     expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument()
   })
 
   it('hides Cancel for an already cancelled booking', async () => {
     client.get.mockResolvedValueOnce({ data: [makeBooking({ status: 'cancelled' })] })
-    await act(async () => render(<MyBookings />))
+    await act(async () => render(<MemoryRouter><MyBookings /></MemoryRouter>))
     expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
   })
 
@@ -46,7 +47,7 @@ describe('Cancel button visibility', () => {
     client.get.mockResolvedValueOnce({
       data: [makeBooking({ event: { name: 'Old Show', venue: 'Hall', dateTime: new Date(Date.now() - 1000).toISOString() } })],
     })
-    await act(async () => render(<MyBookings />))
+    await act(async () => render(<MemoryRouter><MyBookings /></MemoryRouter>))
     expect(screen.queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument()
   })
 })

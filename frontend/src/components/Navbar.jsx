@@ -19,7 +19,12 @@ export default function Navbar() {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {token ? (
           <>
-            <NavLink to="/" end className={navLinkClass}>Events</NavLink>
+            <NavLink to="/" end className={({ isActive }) => `flex items-center gap-1 ${navLinkClass({ isActive })}`}>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4">
+                <path fillRule="evenodd" d="M9.293 2.293a1 1 0 0 1 1.414 0l7 7A1 1 0 0 1 17 11h-1v6a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-3a1 1 0 0 1-1-1H9a1 1 0 0 1-1 1v3a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6H2a1 1 0 0 1-.707-1.707l7-7Z" clipRule="evenodd" />
+              </svg>
+              Home
+            </NavLink>
             <NavLink to="/bookings" className={navLinkClass}>My Bookings</NavLink>
             {user?.role === 'admin' && (
               <NavLink to="/admin" className={navLinkClass}>Admin</NavLink>
