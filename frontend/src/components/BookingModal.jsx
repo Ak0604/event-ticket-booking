@@ -2,13 +2,6 @@ import { useState } from 'react'
 import client from '../api/client'
 import { formatPrice, formatDateTime } from '../utils/format'
 
-const categoryStripe = {
-  concert: 'bg-pink-500',
-  conference: 'bg-sky-500',
-  sports: 'bg-emerald-500',
-  theatre: 'bg-violet-500',
-}
-
 export default function BookingModal({ event, onClose, onSuccess }) {
   const [tickets, setTickets] = useState('1')
   const [loading, setLoading] = useState(false)
@@ -37,35 +30,24 @@ export default function BookingModal({ event, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 px-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 px-4" onClick={onClose}>
       <div
-        className="bg-slate-900 rounded-2xl border border-slate-800 shadow-2xl shadow-black/60 w-full max-w-sm overflow-hidden"
+        className="bg-surface border border-border rounded-xl shadow-lg w-full max-w-sm"
         onClick={e => e.stopPropagation()}
       >
-        {/* Category accent top bar */}
-        <div className={`h-1 w-full ${categoryStripe[event.category] ?? 'bg-amber-500'}`} />
-
-        {/* Event header */}
-        <div className="px-6 pt-5 pb-4">
-          <h2 className="font-display text-lg font-bold text-slate-100">{event.name}</h2>
-          <p className="text-sm text-slate-400 mt-1">{event.venue} · {formatDateTime(event.dateTime)}</p>
+        {/* Header */}
+        <div className="px-6 pt-6 pb-5 border-b border-border">
+          <h2 className="font-semibold text-ink">{event.name}</h2>
+          <p className="text-sm text-soft mt-1">{event.venue} · {formatDateTime(event.dateTime)}</p>
         </div>
 
-        {/* Ticket stub tear line */}
-        <div className="relative mx-0 border-t border-dashed border-slate-700">
-          <div className="absolute -left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-950" />
-          <div className="absolute -right-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-950" />
-        </div>
-
-        {/* Form */}
-        <div className="px-6 pt-5 pb-6">
+        {/* Body */}
+        <div className="px-6 py-5">
           {error && (
-            <p className="text-red-400 text-sm mb-4 bg-red-500/10 border border-red-500/20 p-3 rounded-lg">{error}</p>
+            <p className="text-err text-sm mb-4 bg-errbg border border-err/20 p-3 rounded-lg">{error}</p>
           )}
 
-          <label className="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
-            Number of tickets
-          </label>
+          <label className="block text-sm font-medium text-ink mb-1.5">Number of tickets</label>
           <input
             type="text"
             inputMode="numeric"
@@ -73,30 +55,30 @@ export default function BookingModal({ event, onClose, onSuccess }) {
             max={event.seatsAvailable}
             value={tickets}
             onChange={handleTicketsChange}
-            className="w-full bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-3 py-2.5 text-sm mb-1 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500/50 transition-colors"
+            className="w-full bg-surface border border-border text-ink rounded-lg px-3 py-2.5 text-sm mb-1 focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-colors"
           />
           {invalid && (
-            <p className="text-xs text-amber-500 mb-1">Enter 1 to {event.seatsAvailable} tickets</p>
+            <p className="text-xs text-err mb-1">Enter 1 to {event.seatsAvailable} tickets</p>
           )}
-          <p className="text-xs text-slate-500 mb-5">
+          <p className="text-xs text-soft mb-5">
             {event.seatsAvailable} seats available · {formatPrice(event.ticketPrice)} each
           </p>
 
-          <div className="flex items-center justify-between pt-4 border-t border-slate-800 gap-2">
-            <span className="font-bold text-amber-400 text-xl flex-1 min-w-0 truncate">
+          <div className="flex items-center justify-between pt-4 border-t border-border gap-2">
+            <span className="font-semibold text-ink flex-1 min-w-0 truncate">
               {formatPrice(ticketsNum * event.ticketPrice)}
             </span>
             <div className="flex gap-2 shrink-0">
               <button
                 onClick={onClose}
-                className="text-sm text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-800 transition-colors"
+                className="text-sm text-soft hover:text-ink px-3 py-1.5 rounded-lg border border-border hover:border-faint transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={handleBook}
                 disabled={loading || invalid}
-                className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors"
+                className="bg-accent hover:bg-accenthover disabled:opacity-50 text-white text-sm font-medium px-4 py-1.5 rounded-lg transition-colors"
               >
                 {loading ? 'Booking…' : 'Confirm'}
               </button>
