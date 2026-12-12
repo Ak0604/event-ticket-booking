@@ -140,6 +140,7 @@ export default function Admin() {
   }
 
   async function handleCreate(form) {
+    setMsg('')
     await client.post('/events', { ...form, dateTime: new Date(form.dateTime).toISOString() })
     setShowCreate(false)
     setMsg('Event created.')
@@ -147,6 +148,7 @@ export default function Admin() {
   }
 
   async function handleUpdate(form) {
+    setMsg('')
     const { eventCode, name, venue, category, dateTime, ticketPrice, seatsAvailable } = form
     await client.put(`/events/${editing._id}`, {
       eventCode, name, venue, category,
@@ -160,6 +162,7 @@ export default function Admin() {
 
   async function handleDelete(id) {
     if (!window.confirm('Delete this event?')) return
+    setMsg('')
     try {
       await client.delete(`/events/${id}`)
       setMsg('Event deleted.')
