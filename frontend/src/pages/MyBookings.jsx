@@ -42,14 +42,14 @@ export default function MyBookings() {
   )
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-soft hover:text-accent mb-6 transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
           <path fillRule="evenodd" d="M14 8a.75.75 0 0 1-.75.75H4.56l3.22 3.22a.75.75 0 1 1-1.06 1.06l-4.5-4.5a.75.75 0 0 1 0-1.06l4.5-4.5a.75.75 0 0 1 1.06 1.06L4.56 7.25H13.25A.75.75 0 0 1 14 8Z" clipRule="evenodd" />
         </svg>
         Back to Home
       </Link>
-      <h1 className="text-2xl font-semibold text-ink mb-6">My Bookings</h1>
+      <h1 className="text-xl sm:text-2xl font-semibold text-ink mb-6">My Bookings</h1>
 
       {error && (
         <p className="text-err text-sm mb-5 bg-errbg border border-err/20 p-3 rounded-lg">{error}</p>

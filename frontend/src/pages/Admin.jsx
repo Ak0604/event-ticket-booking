@@ -106,8 +106,8 @@ function AddSeatsModal({ event, onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 px-4" onClick={onClose}>
-      <div className="bg-surface border border-border rounded-xl shadow-lg p-6 w-full max-w-sm" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 px-4 py-4" onClick={onClose}>
+      <div className="bg-surface border border-border rounded-xl shadow-lg p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         <h2 className="font-semibold text-ink mb-1">Add seats</h2>
         <p className="text-sm text-soft mb-5">{event.name}</p>
         {error && <p className="text-err text-sm mb-3 bg-errbg border border-err/20 p-2 rounded-lg">{error}</p>}
@@ -180,7 +180,7 @@ export default function Admin() {
   const isErr = msg.toLowerCase().includes('fail')
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
       <Link to="/" className="inline-flex items-center gap-1.5 text-sm text-soft hover:text-accent mb-6 transition-colors">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="currentColor" className="w-3.5 h-3.5">
           <path fillRule="evenodd" d="M14 8a.75.75 0 0 1-.75.75H4.56l3.22 3.22a.75.75 0 1 1-1.06 1.06l-4.5-4.5a.75.75 0 0 1 0-1.06l4.5-4.5a.75.75 0 0 1 1.06 1.06L4.56 7.25H13.25A.75.75 0 0 1 14 8Z" clipRule="evenodd" />
@@ -189,7 +189,7 @@ export default function Admin() {
       </Link>
 
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Admin — Events</h1>
+        <h1 className="text-xl sm:text-2xl font-semibold text-ink">Admin — Events</h1>
         <button
           onClick={() => { setShowCreate(s => !s); setEditing(null) }}
           className="bg-accent hover:bg-accenthover text-white text-sm font-medium px-4 py-2 rounded-lg transition-colors"
