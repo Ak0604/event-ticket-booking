@@ -28,11 +28,9 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
+    <div className="min-h-[calc(100vh-4rem)] bg-canvas flex items-center justify-center px-4 sm:px-6 py-8">
       <div className="w-full max-w-sm">
-        <p className="text-center text-base font-semibold text-ink mb-8">TicketBooking</p>
-
-        <div className="bg-surface border border-border rounded-xl p-8">
+        <div className="bg-surface border border-border rounded-xl p-6 sm:p-8">
           <h1 className="text-xl font-semibold text-ink mb-6">Sign in</h1>
           {error && (
             <p className="text-err text-sm mb-5 bg-errbg border border-err/20 p-3 rounded-lg">{error}</p>
