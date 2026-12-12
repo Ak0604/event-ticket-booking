@@ -147,7 +147,12 @@ export default function Admin() {
   }
 
   async function handleUpdate(form) {
-    await client.put(`/events/${editing._id}`, { ...form, dateTime: new Date(form.dateTime).toISOString() })
+    const { eventCode, name, venue, category, dateTime, ticketPrice, seatsAvailable } = form
+    await client.put(`/events/${editing._id}`, {
+      eventCode, name, venue, category,
+      dateTime: new Date(dateTime).toISOString(),
+      ticketPrice, seatsAvailable,
+    })
     setEditing(null)
     setMsg('Event updated.')
     fetchEvents()
