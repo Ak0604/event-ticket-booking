@@ -3,6 +3,17 @@ import client from '../api/client'
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre']
 
+export function toFormDate(isoDate) {
+  if (!isoDate) return ''
+  const d = new Date(isoDate)
+  const yyyy = d.getFullYear()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const min = String(d.getMinutes()).padStart(2, '0')
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}`
+}
+
 const emptyForm = { eventCode: '', name: '', venue: '', category: 'concert', dateTime: '', ticketPrice: '', seatsAvailable: '' }
 
 function EventForm({ initial, onSave, onCancel }) {
@@ -125,14 +136,14 @@ export default function Admin() {
   }
 
   async function handleCreate(form) {
-    await client.post('/events', form)
+    await client.post('/events', { ...form, dateTime: new Date(form.dateTime).toISOString() })
     setShowCreate(false)
     setMsg('Event created.')
     fetchEvents()
   }
 
   async function handleUpdate(form) {
-    await client.put(`/events/${editing._id}`, form)
+    await client.put(`/events/${editing._id}`, { ...form, dateTime: new Date(form.dateTime).toISOString() })
     setEditing(null)
     setMsg('Event updated.')
     fetchEvents()
@@ -143,11 +154,6 @@ export default function Admin() {
     await client.delete(`/events/${id}`)
     setMsg('Event deleted.')
     fetchEvents()
-  }
-
-  function toFormDate(isoDate) {
-    if (!isoDate) return ''
-    return new Date(isoDate).toISOString().slice(0, 16)
   }
 
   return (
