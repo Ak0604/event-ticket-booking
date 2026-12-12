@@ -137,6 +137,14 @@ describe('POST /api/events/:id/book', () => {
 
     expect(res.status).toBe(404);
   });
+
+  it('totalPrice is rounded to 2 decimal places for fractional ticket prices', async () => {
+    const { body: ev } = await postEvent(adminToken, { ...baseEvent(), ticketPrice: 599.9 });
+
+    const { body: booking } = await bookTickets(userToken, ev._id, 3);
+
+    expect(booking.totalPrice).toBe(1799.7);
+  });
 });
 
 describe('GET /api/bookings/me', () => {
