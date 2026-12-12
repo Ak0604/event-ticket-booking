@@ -61,7 +61,7 @@ function EventForm({ initial, onSave, onCancel }) {
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-600 mb-1">Ticket price (₹)</label>
-          <input type="number" min="0" required value={form.ticketPrice} onChange={e => set('ticketPrice', e.target.value)}
+          <input type="number" min="0" step="0.01" required value={form.ticketPrice} onChange={e => set('ticketPrice', e.target.value)}
             className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
         </div>
         <div>
