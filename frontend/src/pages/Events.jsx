@@ -88,12 +88,12 @@ export default function Events({ onBook }) {
   function setFilter(key, val) { setFilters(f => ({ ...f, [key]: val })) }
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-semibold text-ink mb-6">Upcoming Events</h1>
+    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <h1 className="text-xl sm:text-2xl font-semibold text-ink mb-6">Upcoming Events</h1>
 
-      <form onSubmit={handleSearch} className="bg-surface border border-border rounded-xl p-4 mb-8 grid grid-cols-2 md:grid-cols-4 gap-3">
+      <form onSubmit={handleSearch} className="bg-surface border border-border rounded-xl p-4 mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <input placeholder="Name" value={filters.name} onChange={e => setFilter('name', e.target.value)}
-          className={`${inputCls} col-span-2 md:col-span-1`} />
+          className={inputCls} />
         <input placeholder="Venue" value={filters.venue} onChange={e => setFilter('venue', e.target.value)}
           className={inputCls} />
         <select value={filters.category} onChange={e => setFilter('category', e.target.value)}
@@ -101,7 +101,7 @@ export default function Events({ onBook }) {
           <option value="">All categories</option>
           {CATEGORIES.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}
         </select>
-        <div className="flex gap-2 col-span-2 md:col-span-1">
+        <div className="flex gap-2">
           <input type="number" placeholder="Min ₹" value={filters.minPrice} onChange={e => setFilter('minPrice', e.target.value)}
             className={`${inputCls} w-full`} />
           <input type="number" placeholder="Max ₹" value={filters.maxPrice} onChange={e => setFilter('maxPrice', e.target.value)}
@@ -112,7 +112,7 @@ export default function Events({ onBook }) {
         <input type="date" value={filters.endDate} onChange={e => setFilter('endDate', e.target.value)}
           className={inputCls} />
         <button type="submit"
-          className="col-span-2 md:col-span-2 bg-accent hover:bg-accenthover text-white font-medium rounded-lg py-2 text-sm transition-colors">
+          className="sm:col-span-2 lg:col-span-2 bg-accent hover:bg-accenthover text-white font-medium rounded-lg py-2 text-sm transition-colors">
           Search
         </button>
       </form>
@@ -128,7 +128,7 @@ export default function Events({ onBook }) {
           <p className="text-sm">Try adjusting your filters</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4 sm:gap-5">
           {events.map(event => <EventCard key={event._id} event={event} onBook={onBook} />)}
         </div>
       )}
