@@ -21,7 +21,7 @@ async function bookEvent(userId, eventId, tickets) {
     user: userId,
     event: eventId,
     tickets,
-    totalPrice: event.ticketPrice * tickets,
+    totalPrice: Math.round(event.ticketPrice * tickets * 100) / 100,
   });
 }
 
