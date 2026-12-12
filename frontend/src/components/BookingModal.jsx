@@ -30,9 +30,9 @@ export default function BookingModal({ event, onClose, onSuccess }) {
   }
 
   return (
-    <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 px-4" onClick={onClose}>
+    <div className="fixed inset-0 bg-ink/30 flex items-center justify-center z-50 px-4 py-4" onClick={onClose}>
       <div
-        className="bg-surface border border-border rounded-xl shadow-lg w-full max-w-sm"
+        className="bg-surface border border-border rounded-xl shadow-lg w-full max-w-sm max-h-[90vh] overflow-y-auto"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
