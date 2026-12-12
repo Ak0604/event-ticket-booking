@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import client from '../api/client'
+import { formatPrice, formatDateTime } from '../utils/format'
 
 export default function BookingModal({ event, onClose, onSuccess }) {
   const [tickets, setTickets] = useState(1)
@@ -23,7 +24,7 @@ export default function BookingModal({ event, onClose, onSuccess }) {
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4" onClick={onClose}>
       <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-sm" onClick={e => e.stopPropagation()}>
         <h2 className="text-lg font-bold text-gray-900 mb-1">{event.name}</h2>
-        <p className="text-sm text-gray-500 mb-4">{event.venue} · {new Date(event.dateTime).toLocaleString()}</p>
+        <p className="text-sm text-gray-500 mb-4">{event.venue} · {formatDateTime(event.dateTime)}</p>
 
         {error && <p className="text-red-600 text-sm mb-4 bg-red-50 p-3 rounded">{error}</p>}
 
@@ -36,10 +37,10 @@ export default function BookingModal({ event, onClose, onSuccess }) {
           onChange={e => setTickets(Number(e.target.value))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm mb-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
         />
-        <p className="text-xs text-gray-400 mb-4">{event.seatsAvailable} seats available · ₹{event.ticketPrice} each</p>
+        <p className="text-xs text-gray-400 mb-4">{event.seatsAvailable} seats available · {formatPrice(event.ticketPrice)} each</p>
 
         <div className="flex items-center justify-between pt-2 border-t border-gray-100">
-          <span className="font-semibold text-gray-800">Total: ₹{(tickets * event.ticketPrice).toLocaleString()}</span>
+          <span className="font-semibold text-gray-800">Total: {formatPrice(tickets * event.ticketPrice)}</span>
           <div className="flex gap-2">
             <button onClick={onClose} className="text-sm text-gray-500 hover:text-gray-700 px-3 py-1.5 rounded">Cancel</button>
             <button

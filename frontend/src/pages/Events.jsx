@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import client from '../api/client'
+import { formatPrice, formatDateTime } from '../utils/format'
 
 const CATEGORIES = ['concert', 'conference', 'sports', 'theatre']
 
@@ -24,11 +25,11 @@ function EventCard({ event, onBook }) {
       </div>
       <div className="text-sm text-gray-500 space-y-1">
         <p>{event.venue}</p>
-        <p>{new Date(event.dateTime).toLocaleString()}</p>
+        <p>{formatDateTime(event.dateTime)}</p>
       </div>
       <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-50">
         <div>
-          <span className="text-lg font-bold text-gray-900">₹{event.ticketPrice}</span>
+          <span className="text-lg font-bold text-gray-900">{formatPrice(event.ticketPrice)}</span>
           <span className="text-xs text-gray-400 ml-2">{event.seatsAvailable} seats left</span>
         </div>
         <button

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import client from '../api/client'
+import { formatPrice, formatDateTime } from '../utils/format'
 
 export default function MyBookings() {
   const [bookings, setBookings] = useState([])
@@ -50,12 +51,12 @@ export default function MyBookings() {
                 <div>
                   <h3 className="font-semibold text-gray-900">{b.event?.name ?? 'Event'}</h3>
                   <p className="text-sm text-gray-500 mt-0.5">
-                    {b.event?.venue} · {b.event ? new Date(b.event.dateTime).toLocaleString() : ''}
+                    {b.event?.venue} · {b.event ? formatDateTime(b.event.dateTime) : ''}
                   </p>
                   <p className="text-sm text-gray-600 mt-1">
-                    {b.tickets} ticket{b.tickets !== 1 ? 's' : ''} · ₹{b.totalPrice?.toLocaleString()}
+                    {b.tickets} ticket{b.tickets !== 1 ? 's' : ''} · {formatPrice(b.totalPrice)}
                   </p>
-                  <p className="text-xs text-gray-400 mt-0.5">Booked {new Date(b.bookedAt).toLocaleDateString()}</p>
+                  <p className="text-xs text-gray-400 mt-0.5">Booked {formatDateTime(b.bookedAt)}</p>
                 </div>
                 <div className="flex flex-col items-end gap-2 shrink-0">
                   <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}`}>
