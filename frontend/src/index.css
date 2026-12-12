@@ -1,18 +1,31 @@
 @import "tailwindcss";
 
-@layer base {
-  html {
-    color-scheme: dark;
-  }
+@theme {
+  --font-sans: 'DM Sans', system-ui, sans-serif;
 
-  body {
-    @apply bg-slate-950 text-slate-100 antialiased;
-    font-family: 'DM Sans', system-ui, sans-serif;
-  }
+  /* ── Accent (teal) — swap these three lines to retheme the entire app ── */
+  --color-accent:      #0f766e;   /* teal-700  primary buttons, links, focus */
+  --color-accenthover: #115e59;   /* teal-800  hover state                  */
+  --color-accentfaint: #f0fdfa;   /* teal-50   subtle tinted backgrounds     */
+
+  /* ── Neutral canvas ── */
+  --color-canvas:  #f8fafc;   /* slate-50  page background  */
+  --color-surface: #ffffff;   /* white     card background  */
+  --color-border:  #e2e8f0;   /* slate-200 thin borders     */
+  --color-ink:     #0f172a;   /* slate-900 primary text     */
+  --color-soft:    #64748b;   /* slate-500 secondary text   */
+  --color-faint:   #94a3b8;   /* slate-400 disabled / muted */
+
+  /* ── Semantic ── */
+  --color-ok:    #059669;   /* emerald-600 confirmed  */
+  --color-okbg:  #ecfdf5;   /* emerald-50  confirmed bg */
+  --color-err:   #dc2626;   /* red-600     error / cancelled */
+  --color-errbg: #fef2f2;   /* red-50      error bg   */
 }
 
-@layer utilities {
-  .font-display {
-    font-family: 'Playfair Display', Georgia, serif;
+@layer base {
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-family: var(--font-sans);
   }
 }
