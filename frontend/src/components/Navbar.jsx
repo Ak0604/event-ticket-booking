@@ -18,14 +18,14 @@ export default function Navbar() {
 
   return (
     <nav className="bg-surface border-b border-border">
-      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+      <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
         {/* Brand */}
         <NavLink to="/" end className="text-base font-semibold text-ink tracking-tight">
           TicketBooking
         </NavLink>
 
         {/* Desktop links */}
-        <div className="hidden sm:flex items-center gap-6">
+        <div className="hidden md:flex items-center gap-6">
           {token ? (
             <>
               <NavLink to="/" end className={({ isActive }) => `flex items-center gap-1.5 ${linkCls({ isActive })}`}>
@@ -58,7 +58,7 @@ export default function Navbar() {
 
         {/* Mobile hamburger */}
         <button
-          className="sm:hidden text-soft hover:text-ink p-2 -mr-2 rounded-lg transition-colors"
+          className="md:hidden text-soft hover:text-ink p-2 -mr-2 rounded-lg transition-colors"
           onClick={() => setOpen(o => !o)}
           aria-label={open ? 'Close menu' : 'Open menu'}
         >
@@ -76,7 +76,7 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       {open && (
-        <div className="sm:hidden border-t border-border bg-surface px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-border bg-surface px-4 py-3 space-y-1">
           {token ? (
             <>
               <NavLink to="/" end onClick={() => setOpen(false)}
