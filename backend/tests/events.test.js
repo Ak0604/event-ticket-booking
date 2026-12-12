@@ -219,6 +219,17 @@ describe('PUT /api/events/:id', () => {
     expect(res.status).toBe(200);
     expect(res.body.name).toBe('Updated Concert');
   });
+
+  it('returns 400 when ticketPrice has more than 2 decimal places', async () => {
+    const { body: created } = await postEvent(adminToken, baseEvent());
+
+    const res = await request(app)
+      .put(`/api/events/${created._id}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ ticketPrice: 599.999 });
+
+    expect(res.status).toBe(400);
+  });
 });
 
 describe('POST /api/events', () => {
@@ -270,6 +281,12 @@ describe('POST /api/events', () => {
       .post('/api/events')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ eventCode: 'EVT001', name: 'Incomplete' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 400 when ticketPrice has more than 2 decimal places', async () => {
+    const res = await postEvent(adminToken, { ...baseEvent(), ticketPrice: 599.999 });
 
     expect(res.status).toBe(400);
   });
