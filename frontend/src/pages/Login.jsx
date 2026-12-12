@@ -3,8 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import client from '../api/client'
 import { useAuth } from '../context/AuthContext'
 
-const inputCls = 'w-full bg-slate-800 border border-slate-700 text-slate-100 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500/50 placeholder:text-slate-600 transition-colors'
-const labelCls = 'block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2'
+const inputCls = 'w-full bg-surface border border-border text-ink rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent placeholder:text-faint transition-colors'
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' })
@@ -29,56 +28,36 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Background glow */}
-      <div className="absolute -top-32 -right-32 w-96 h-96 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-violet-500/5 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-canvas flex items-center justify-center px-4">
+      <div className="w-full max-w-sm">
+        <p className="text-center text-base font-semibold text-ink mb-8">TicketBooking</p>
 
-      <div className="relative w-full max-w-sm">
-        {/* Brand header */}
-        <div className="text-center mb-8">
-          <p className="font-display text-3xl font-bold text-amber-400">TicketBooking</p>
-          <p className="text-slate-500 text-sm mt-1">Your front-row seat to every event</p>
-        </div>
-
-        {/* Card */}
-        <div className="bg-slate-900 rounded-2xl border border-slate-800 p-8 shadow-2xl shadow-black/40">
-          <h1 className="font-display text-xl font-bold text-slate-100 mb-6">Sign in</h1>
+        <div className="bg-surface border border-border rounded-xl p-8">
+          <h1 className="text-xl font-semibold text-ink mb-6">Sign in</h1>
           {error && (
-            <p className="text-red-400 text-sm mb-5 bg-red-500/10 border border-red-500/20 p-3 rounded-lg">{error}</p>
+            <p className="text-err text-sm mb-5 bg-errbg border border-err/20 p-3 rounded-lg">{error}</p>
           )}
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className={labelCls}>Email</label>
-              <input
-                type="email"
-                required
-                value={form.email}
+              <label className="block text-sm font-medium text-ink mb-1.5">Email</label>
+              <input type="email" required value={form.email}
                 onChange={e => setForm(f => ({ ...f, email: e.target.value }))}
-                className={inputCls}
-              />
+                className={inputCls} />
             </div>
             <div>
-              <label className={labelCls}>Password</label>
-              <input
-                type="password"
-                required
-                value={form.password}
+              <label className="block text-sm font-medium text-ink mb-1.5">Password</label>
+              <input type="password" required value={form.password}
                 onChange={e => setForm(f => ({ ...f, password: e.target.value }))}
-                className={inputCls}
-              />
+                className={inputCls} />
             </div>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold rounded-lg py-2.5 text-sm transition-colors mt-2"
-            >
+            <button type="submit" disabled={loading}
+              className="w-full bg-accent hover:bg-accenthover disabled:opacity-50 text-white font-medium rounded-lg py-2.5 text-sm transition-colors">
               {loading ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
-          <p className="mt-6 text-sm text-slate-500 text-center">
+          <p className="mt-5 text-sm text-soft text-center">
             No account?{' '}
-            <Link to="/register" className="text-amber-400 hover:text-amber-300 font-medium transition-colors">
+            <Link to="/register" className="text-accent hover:text-accenthover font-medium transition-colors">
               Register
             </Link>
           </p>
