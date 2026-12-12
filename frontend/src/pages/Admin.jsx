@@ -131,8 +131,12 @@ export default function Admin() {
   useEffect(() => { fetchEvents() }, [])
 
   async function fetchEvents() {
-    const { data } = await client.get('/events')
-    setEvents(data)
+    try {
+      const { data } = await client.get('/events')
+      setEvents(data)
+    } catch {
+      setMsg('Failed to load events.')
+    }
   }
 
   async function handleCreate(form) {
@@ -151,9 +155,13 @@ export default function Admin() {
 
   async function handleDelete(id) {
     if (!window.confirm('Delete this event?')) return
-    await client.delete(`/events/${id}`)
-    setMsg('Event deleted.')
-    fetchEvents()
+    try {
+      await client.delete(`/events/${id}`)
+      setMsg('Event deleted.')
+      fetchEvents()
+    } catch (err) {
+      setMsg(err.response?.data?.message || 'Delete failed.')
+    }
   }
 
   return (
