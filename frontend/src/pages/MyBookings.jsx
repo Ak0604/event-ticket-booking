@@ -47,7 +47,7 @@ export default function MyBookings() {
             const eventStarted = new Date(b.event?.dateTime) <= new Date()
             const canCancel = b.status === 'confirmed' && !eventStarted
             return (
-              <div key={b._id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex items-start justify-between gap-4">
+              <div key={b._id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 flex flex-col sm:flex-row items-start justify-between gap-4">
                 <div>
                   <h3 className="font-semibold text-gray-900">{b.event?.name ?? 'Event'}</h3>
                   <p className="text-sm text-gray-500 mt-0.5">
@@ -66,7 +66,7 @@ export default function MyBookings() {
                     <button
                       onClick={() => handleCancel(b._id)}
                       disabled={cancelling === b._id}
-                      className="text-xs text-red-600 hover:text-red-700 border border-red-200 hover:border-red-400 px-3 py-1 rounded-lg transition-colors disabled:opacity-50"
+                      className="text-xs text-red-600 hover:text-red-700 border border-red-200 hover:border-red-400 px-4 py-1.5 rounded-lg transition-colors disabled:opacity-50"
                     >
                       {cancelling === b._id ? 'Cancelling…' : 'Cancel'}
                     </button>
