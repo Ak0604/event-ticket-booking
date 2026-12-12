@@ -23,9 +23,9 @@ describe('Navbar', () => {
     expect(brand).toHaveAttribute('aria-current', 'page')
   })
 
-  it('contains an Events link to "/"', () => {
+  it('contains a Home link to "/"', () => {
     renderNavbar('/')
-    const link = screen.getByRole('link', { name: /^events$/i })
+    const link = screen.getByRole('link', { name: /^home$/i })
     expect(link).toHaveAttribute('href', '/')
   })
 })
