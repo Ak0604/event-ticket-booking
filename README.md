@@ -227,7 +227,20 @@ Test Files  6 passed (6)
 
 ## Screenshots
 
-> Place screenshots in `docs/screenshots/` and they will appear below.
+### Login
+![Login](docs/screenshots/login.png)
+
+### Events Dashboard
+![Events Dashboard](docs/screenshots/events-dashboard.png)
+
+### Booking Modal
+![Booking Modal](docs/screenshots/booking-modal.png)
+
+### My Bookings
+![My Bookings](docs/screenshots/my-bookings.png)
+
+### Admin Panel
+![Admin Panel](docs/screenshots/admin-panel.png)
 
 ---
 
@@ -254,15 +267,22 @@ Admin role is granted by directly editing the `role` field in the database. Ther
 
 ### Tools used
 
-> **[DRAFT – rewrite this in your own words]**
-> e.g. Claude Code (claude-sonnet-4-6) via the CLI.
+- Claude (claude.ai): initial planning, drafting `CLAUDE.md`, debugging the MongoDB Atlas connection, and reviewing frontend code. For example, it caught a UTC timezone shift in the Admin edit form.
+- Claude Code: my pair programmer in the terminal. We built the backend and frontend step by step under strict TDD, and AI-assisted commits carry `Co-authored-by` trailers.
+- frontend-design plugin (Claude Code): iterating on the Tailwind layout and styling.
 
 ### How I used them
 
-> **[DRAFT – rewrite this in your own words]**
-> e.g. I used AI to help plan each TDD step — asking "what should the failing test look like for this behaviour?" before writing any implementation. I read and understood every line before committing it.
+AI scaffolded tests, boilerplate and UI components. I drove the architecture, reviewed each step and tested the flows by hand. These are some of the key decisions I made and verified:
+
+- Booking uses an atomic `findOneAndUpdate` with a `seatsAvailable >= tickets` condition, so concurrent requests can't oversell an event.
+- Malformed ID checks live in a shared `validateObjectId` middleware, so routes don't each repeat them.
+- `totalPrice` is locked at booking time and rounded to 2 decimal places to avoid floating-point drift.
 
 ### Reflection
 
-> **[DRAFT – rewrite this in your own words]**
-> e.g. What worked well, what surprised you, how it changed (or didn't change) how you think about writing code, what you would do differently next time.
+**What worked well:** Small Red → Green → Refactor loops kept every business rule testable and made each part of the codebase much easier to understand.
+
+**What needed correction:** Early on, Claude Code got stuck debugging `mongodb-memory-server` on Windows, so I moved the tests to a dedicated MongoDB Atlas test database (`MONGO_URI_TEST`). It also bundled a few behaviours into one commit early in the Events module. For Bookings, I enforced one behaviour per red/green cycle.
+
+**Transparency note:** The `prompts/` folder contains my AI session exports. The only edits are `[REDACTED]` replacements for database passwords and unrelated personal job-search messages.
