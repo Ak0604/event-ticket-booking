@@ -1,0 +1,669 @@
+ ▐▛███▜▌   Claude Code v2.1.168
+▝▜█████▛▘  Sonnet 4.6 · Claude Pro
+  ▘▘ ▝▝    ~\Music\event-ticket-booking
+
+
+❯ claude --permission-mode acceptEdits                                          
+
+● That's the Claude Code CLI command with --permission-mode acceptEdits, which
+  auto-approves file reads and edits without prompting, but still asks before
+  running shell commands or other actions. It's the right mode for a coding
+  session where you want smooth editing but still control over execution.
+
+  Is there something specific you'd like to work on next?
+
+✻ Cooked for 7s
+
+❯ Read CLAUDE.md. Register is done and green. Next, TDD for auth, one test at a 
+  time, committing after each red and green:                                    
+                                                                                
+  Registering with an email that already exists returns 400 with a clear error  
+  Registering with missing fields returns 400                                   
+  Login with correct credentials returns 200 and a JWT token                    
+  Login with a wrong password returns 401                                       
+  A protected route without a token returns 401                                 
+  An admin-only route with a normal user's token returns 403                    
+
+● Let me read the existing code before we start.
+
+  Searched for 3 patterns, read 7 files (ctrl+o to expand)
+
+● Good. I've read everything. Here's the full picture before we touch any code:
+
+  - Current state: one green test (register returns 201), no error handling in
+  the controller, no login route, no middleware, no role field on User.
+  - The controller's register has no try/catch — a duplicate email right now
+  gives a 500, not 400.
+  - We'll need a role field on User for behaviors 5 & 6 (JWT payload + admin
+  check).
+
+  Plan for the 6 behaviors:
+  1. Duplicate email → catch MongoDB error code 11000 in the controller
+  2. Missing fields → catch Mongoose ValidationError
+  3. Login → add loginUser service + route, return JWT
+  4. Wrong password → 401 in login service
+  5. Protected route → add authenticate middleware, stub GET /api/bookings/me
+  6. Admin-only → add authorizeAdmin middleware, stub POST /api/events
+
+  Starting with Behavior 1: duplicate email → 400. The test registers Alice
+  twice; we expect the second to fail with 400 and a message containing
+  "already". Right now it'll give 500 because the controller has no try/catch.
+
+  ---
+  RED — adding the failing test:
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 13 lines
+      26  
+      27      expect(res.status).toBe(201);
+      28    });
+      29 +                                                               
+      30 +  it('returns 400 when email already exists', async () => {    
+      31 +    await request(app)                                         
+      32 +      .post('/api/auth/register')                              
+      33 +      .send({ name: 'Alice', email: 'alice@example.com', passwo
+         +rd: 'password123' });                                          
+      34 +                                                               
+      35 +    const res = await request(app)                             
+      36 +      .post('/api/auth/register')                              
+      37 +      .send({ name: 'Alice', email: 'alice@example.com', passwo
+         +rd: 'password123' });                                          
+      38 +                                                               
+      39 +    expect(res.status).toBe(400);                              
+      40 +    expect(res.body.message).toMatch(/already/i);              
+      41 +  });                                                          
+      42  });
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● RED confirmed — got 500 instead of 400 (the unhandled duplicate key error from
+  MongoDB crashes to a 500).
+
+  ---
+  GREEN — minimum code to pass:
+
+  The controller needs a try/catch. MongoDB signals a duplicate key with
+  err.code === 11000. That's all we need to check right now.
+
+● Update(backend\src\controllers\authController.js)
+  ⎿  Added 9 lines, removed 2 lines
+       1  const { registerUser } = require('../services/authService');
+       2  
+       3  async function register(req, res) {
+       4 -  await registerUser(req.body);                                
+       5 -  res.status(201).json({ message: 'User registered' });        
+       4 +  try {                                                        
+       5 +    await registerUser(req.body);                              
+       6 +    res.status(201).json({ message: 'User registered' });      
+       7 +  } catch (err) {                                              
+       8 +    if (err.code === 11000) {                                  
+       9 +      return res.status(400).json({ message: 'Email already exi
+         +sts' });                                                       
+      10 +    }                                                          
+      11 +    res.status(500).json({ message: 'Server error' });         
+      12 +  }                                                            
+      13  }
+      14  
+      15  module.exports = { register };
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● GREEN — both tests pass.
+
+  The err.code === 11000 check is how MongoDB tells you a unique index was
+  violated. The existing 201 test still passes — the try/catch only changes
+  behavior on error paths.
+
+  ---
+  Ready to commit for Behavior 1. Here are the two commits I'd make:
+
+  test: registering with an existing email returns 400
+  feat: return 400 on duplicate email registration
+
+  Each ends with the AI co-author line per your CLAUDE.md. Shall I commit, or do
+  you want to do it yourself?
+
+  ---
+  Meanwhile, here's what Behavior 2 (missing fields → 400) looks like — tell me
+  when to proceed:
+
+  The test will send a body with just an email (no name, no password). Mongoose
+  will throw a ValidationError (not a MongoDB duplicate key error — different
+  thing). The current catch block falls through to the 500 branch, so the test
+  will fail RED. The GREEN fix is one more else if (err.name === 
+  'ValidationError') in the catch.
+
+✻ Baked for 1m 45s
+
+※ recap: Building auth TDD for an event booking API, currently on behavior 2 of 6 (missing fields returns 400). Next action: confirm the behavior 1 commits (test + feat for duplicate email) then add the missing-fields test. (disable recaps in /config)
+
+❯ Yes, commit. Commit only the test file first, then the feat. From now on,     
+  commit the RED test immediately after showing it fails, before writing any    
+  implementation. You don't need to ask before committing. Just commit each     
+  red, green and refactor step automatically, with the co-author line.          
+
+● Saving that to memory, then committing.
+
+  Recalled 1 memory, wrote 2 memories (ctrl+o to expand)
+
+● Now committing RED then GREEN:
+
+  Committed 7c23ac0, 387a624 (ctrl+o to expand)
+
+● Done. Now Behavior 2: missing fields → 400.
+
+  The test sends only an email — no name, no password. Mongoose's required: true
+  constraints will throw a ValidationError. Our current catch falls through to
+  the 500 branch, so it'll fail RED.
+
+  RED:
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 8 lines
+      27      expect(res.status).toBe(201);
+      28    });
+      29  
+      30 +  it('returns 400 when required fields are missing', async () =
+         +> {                                                            
+      31 +    const res = await request(app)                             
+      32 +      .post('/api/auth/register')                              
+      33 +      .send({ email: 'bob@example.com' });                     
+      34 +                                                               
+      35 +    expect(res.status).toBe(400);                              
+      36 +  });                                                          
+      37 +                                                               
+      38    it('returns 400 when email already exists', async () => {
+      39      await request(app)
+      40        .post('/api/auth/register')
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED confirmed — 500 instead of 400. Committing the test.
+
+  Committed a163103 (ctrl+o to expand)
+
+● GREEN — one more else if in the catch for Mongoose's ValidationError:
+
+● Update(backend\src\controllers\authController.js)
+  ⎿  Added 3 lines
+       8      if (err.code === 11000) {
+       9        return res.status(400).json({ message: 'Email already exi
+          sts' });
+      10      }
+      11 +    if (err.name === 'ValidationError') {                      
+      12 +      return res.status(400).json({ message: err.message });   
+      13 +    }                                                          
+      14      res.status(500).json({ message: 'Server error' });
+      15    }
+      16  }
+
+  Ran 1 shell command (ctrl+o to expand)
+● Still 500 — the issue is that bcrypt.hash(undefined, 10) throws a bcrypt
+  TypeError before Mongoose gets a chance to validate. The fix goes in the
+  service: build the User document first, run validate(), then hash.
+
+● Update(backend\src\services\authService.js)
+  ⎿  Added 5 lines, removed 2 lines
+       2  const User = require('../models/User');
+       3  
+       4  async function registerUser({ name, email, password }) {
+       5 -  const hashed = await bcrypt.hash(password, 10);              
+       6 -  return User.create({ name, email, password: hashed });       
+       5 +  // validate before hashing so missing password triggers Valid
+         +ationError, not a bcrypt TypeError                             
+       6 +  const user = new User({ name, email, password: password ?? ''
+         + });                                                           
+       7 +  await user.validate();                                       
+       8 +  user.password = await bcrypt.hash(password, 10);             
+       9 +  return user.save();                                          
+      10  }
+      11  
+      12  module.exports = { registerUser };
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 3 green. Committing.
+
+  Committed b3856c8 (ctrl+o to expand)
+
+● Behavior 3: Login with correct credentials → 200 + JWT.
+
+  The test registers a user, then POSTs to /api/auth/login. That route doesn't
+  exist yet, so we'll get a 404 — that's our RED. The GREEN will need: a role
+  field on User (for the JWT payload), loginUser in the service, login in the
+  controller, and the route wired up.
+
+  RED:
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Error editing file
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 15 lines
+      48      expect(res.body.message).toMatch(/already/i);
+      49    });
+      50  });
+      51 +                                                               
+      52 +describe('POST /api/auth/login', () => {                       
+      53 +  it('returns 200 and a token with correct credentials', async 
+         +() => {                                                        
+      54 +    await request(app)                                         
+      55 +      .post('/api/auth/register')                              
+      56 +      .send({ name: 'Alice', email: 'alice@example.com', passwo
+         +rd: 'password123' });                                          
+      57 +                                                               
+      58 +    const res = await request(app)                             
+      59 +      .post('/api/auth/login')                                 
+      60 +      .send({ email: 'alice@example.com', password: 'password12
+         +3' });                                                         
+      61 +                                                               
+      62 +    expect(res.status).toBe(200);                              
+      63 +    expect(res.body.token).toBeDefined();                      
+      64 +  });                                                          
+      65 +});                                                            
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — 404, route doesn't exist. Committing.
+
+  Committed 3e64603 (ctrl+o to expand)
+
+● GREEN — need to touch 4 files. I'll explain each:
+
+  1. User model — add role field (default 'user') so the JWT can carry it for
+  the admin check later.
+  2. authService — add loginUser: find user by email, compare password with
+  bcrypt, sign a JWT.
+  3. authController — add login function.
+  4. routes/auth.js — wire up POST /login.
+
+● Update(backend\src\models\User.js)
+  ⎿  Added 1 line
+       4    name:     { type: String, required: true },
+       5    email:    { type: String, required: true, unique: true },
+       6    password: { type: String, required: true },
+       7 +  role:     { type: String, enum: ['user', 'admin'], default: '
+         +user' },                                                       
+       8  });
+       9  
+      10  module.exports = mongoose.model('User', userSchema);
+
+● Update(backend\src\services\authService.js)
+  ⎿  Added 16 lines
+       1  const bcrypt = require('bcryptjs');
+       2 +const jwt = require('jsonwebtoken');                           
+       3  const User = require('../models/User');
+       4  
+       5 +async function loginUser({ email, password }) {                
+       6 +  const user = await User.findOne({ email });                  
+       7 +  if (!user || !(await bcrypt.compare(password, user.password))
+         +) {                                                            
+       8 +    const err = new Error('Invalid email or password');        
+       9 +    err.status = 401;                                          
+      10 +    throw err;                                                 
+      11 +  }                                                            
+      12 +  const token = jwt.sign(                                      
+      13 +    { id: user._id, role: user.role },                         
+      14 +    process.env.JWT_SECRET,                                    
+      15 +    { expiresIn: '7d' }                                        
+      16 +  );                                                           
+      17 +  return { token };                                            
+      18 +}                                                              
+      19 +                                                               
+      20  async function registerUser({ name, email, password }) {
+      21    // validate before hashing so missing password triggers Valid
+          ationError, not a bcrypt TypeError
+      22    const user = new User({ name, email, password: password ?? ''
+           });
+
+● Update(backend\src\services\authService.js)
+  ⎿  Added 1 line, removed 1 line
+      25    return user.save();
+      26  }
+      27  
+      28 -module.exports = { registerUser };                             
+      28 +module.exports = { registerUser, loginUser };                  
+
+● Update(backend\src\controllers\authController.js)
+  ⎿  Added 1 line, removed 1 line
+      1 -const { registerUser } = require('../services/authService');    
+      1 +const { registerUser, loginUser } = require('../services/authSer
+        +vice');                                                         
+      2  
+      3  async function register(req, res) {
+      4    try {
+
+● Update(backend\src\controllers\authController.js)
+  ⎿  Added 10 lines, removed 1 line
+      15    }
+      16  }
+      17  
+      18 -module.exports = { register };                                 
+      18 +async function login(req, res) {                               
+      19 +  try {                                                        
+      20 +    const result = await loginUser(req.body);                  
+      21 +    res.status(200).json(result);                              
+      22 +  } catch (err) {                                              
+      23 +    res.status(err.status || 500).json({ message: err.message }
+         +);                                                             
+      24 +  }                                                            
+      25 +}                                                              
+      26 +                                                               
+      27 +module.exports = { register, login };                          
+
+● Update(backend\src\routes\auth.js)
+  ⎿  Added 2 lines, removed 1 line
+      1  const { Router } = require('express');
+      2 -const { register } = require('../controllers/authController');  
+      2 +const { register, login } = require('../controllers/authControll
+        +er');                                                           
+      3  
+      4  const router = Router();
+      5  router.post('/register', register);
+      6 +router.post('/login', login);                                   
+      7  
+      8  module.exports = router;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 500 — JWT_SECRET is probably not in the .env file. Let me check.
+
+  Searched for 1 pattern, read 1 file (ctrl+o to expand)
+
+● JWT_SECRET is missing. Adding it to .env:
+
+● Update(backend\.env)
+  ⎿  Added 2 lines, removed 1 line
+      1  MONGO_URI_TEST=mongodb+srv://atharvak205_db_user:[REDACTED]@cl
+         uster0.nioeoie.mongodb.net/event_booking_test?retryWrites=true&w
+         =majority&appName=Cluster0
+      2 -MONGO_URI=mongodb+srv://atharvak205_db_user:[REDACTED]@cluster
+        -0.nioeoie.mongodb.net/event_booking?retryWrites=true&w=majority&
+        -appName=Cluster0                                                
+      2   No newline at end of file
+      3 +MONGO_URI=mongodb+srv://atharvak205_db_user:[REDACTED]@cluster
+        +0.nioeoie.mongodb.net/event_booking?retryWrites=true&w=majority&
+        +appName=Cluster0                                                
+      4 +JWT_SECRET=[REDACTED]                            
+      5   No newline at end of file
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 4 green. Committing.
+
+  Ran 1 shell command (ctrl+o to expand)
+● Good — .env is gitignored (correct, it has real credentials in it). Committing
+  without it.
+
+  Committed 3a66f90 (ctrl+o to expand)
+
+● Behavior 4: Wrong password → 401.
+
+  The login service already throws with status: 401 for bad credentials — this
+  test should go RED because the route doesn't exist yet... wait, it does now.
+  It'll go RED because the response is 404? No — actually loginUser already
+  handles the wrong password case. Let me add the test and see what happens. It
+  might go straight to green, but we still write the test first.
+
+  RED:
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 12 lines
+      62      expect(res.status).toBe(200);
+      63      expect(res.body.token).toBeDefined();
+      64    });
+      65 +                                                               
+      66 +  it('returns 401 with a wrong password', async () => {        
+      67 +    await request(app)                                         
+      68 +      .post('/api/auth/register')                              
+      69 +      .send({ name: 'Alice', email: 'alice@example.com', passwo
+         +rd: 'password123' });                                          
+      70 +                                                               
+      71 +    const res = await request(app)                             
+      72 +      .post('/api/auth/login')                                 
+      73 +      .send({ email: 'alice@example.com', password: 'wrongpassw
+         +ord' });                                                       
+      74 +                                                               
+      75 +    expect(res.status).toBe(401);                              
+      76 +  });                                                          
+      77  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● This one went straight to green — the loginUser service we wrote for Behavior
+  3 already handles wrong passwords. No separate GREEN commit needed; the test
+  alone is the deliverable here.
+
+  Committing the test:
+
+  Committed c78f87f (ctrl+o to expand)
+
+● Behavior 5: protected route without a token → 401.
+
+  We need an authenticate middleware and a route that uses it. Rather than a
+  throwaway test route, we'll stub GET /api/bookings/me — it's the actual route
+  from the spec. For now it just returns 200 if the token is valid; we'll flesh
+  it out later when we build bookings.
+
+  RED:
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 1 line
+      64    });
+      65  
+      66    it('returns 401 with a wrong password', async () => {
+      67 +                                                               
+      68      await request(app)
+      69        .post('/api/auth/register')
+      70        .send({ name: 'Alice', email: 'alice@example.com', passwo
+          rd: 'password123' });
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 7 lines, removed 1 line
+      64    });
+      65  
+      66    it('returns 401 with a wrong password', async () => {
+      67 -                                                               
+      67      await request(app)
+      68        .post('/api/auth/register')
+      69        .send({ name: 'Alice', email: 'alice@example.com', passwo
+          rd: 'password123' });
+     ...
+      75      expect(res.status).toBe(401);
+      76    });
+      77  });
+      78 +                                                               
+      79 +describe('protected routes', () => {                           
+      80 +  it('returns 401 when no token is provided', async () => {    
+      81 +    const res = await request(app).get('/api/bookings/me');    
+      82 +    expect(res.status).toBe(401);                              
+      83 +  });                                                          
+      84 +});                                                            
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — 404, route doesn't exist. Committing.
+
+  Committed 5930cfb (ctrl+o to expand)
+
+● GREEN — create authenticate middleware, stub GET /api/bookings/me, wire it up
+  in app.js.
+
+  The middleware reads the Authorization: Bearer <token> header, verifies it
+  with jwt.verify, and attaches the decoded payload to req.user. Missing or
+  invalid token → 401.
+
+● Write(backend\src\middleware\authenticate.js)
+  ⎿  Wrote 16 lines to backend\src\middleware\authenticate.js
+       1 const jwt = require('jsonwebtoken');
+       2 
+       3 function authenticate(req, res, next) {
+       5   if (!header || !header.startsWith('Bearer ')) {
+       6     return res.status(401).json({ message: 'No token provided' }
+         );
+       7   }
+       8   try {
+         T);
+      10     next();
+     … +6 lines (ctrl+o to expand)
+
+● Write(backend\src\routes\bookings.js)
+  ⎿  Wrote 9 lines to backend\src\routes\bookings.js
+      1 const { Router } = require('express');
+      2 const authenticate = require('../middleware/authenticate');
+      3 
+      4 const router = Router();
+      5 
+        ure
+      7 router.get('/me', authenticate, (req, res) => res.json({ bookings
+        : [] }));
+      8 
+      9 module.exports = router;
+
+● Update(backend\src\app.js)
+  ⎿  Added 2 lines
+       1  const express = require('express');
+       2  const authRouter = require('./routes/auth');
+       3 +const bookingsRouter = require('./routes/bookings');           
+       4  
+       5  const app = express();
+       6  app.use(express.json());
+       7  app.use('/api/auth', authRouter);
+       8 +app.use('/api/bookings', bookingsRouter);                      
+       9  
+      10  module.exports = app;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 6 green. Committing.
+
+  Committed 0f33db5 (ctrl+o to expand)
+
+● Behavior 6: admin-only route with a normal user's token → 403.
+
+  The test registers a normal user, logs in, then hits POST /api/events with
+  that token. We need an authorizeAdmin middleware and a stub events route.
+  Normal users have role: 'user' in the JWT, so the middleware checks
+  req.user.role !== 'admin' → 403.
+
+  RED:
+
+● Update(backend\tests\auth.test.js)
+  ⎿  Added 17 lines
+       81      const res = await request(app).get('/api/bookings/me');
+       82      expect(res.status).toBe(401);
+       83    });
+       84 +                                                              
+       85 +  it('returns 403 when a non-admin user accesses an admin rout
+          +e', async () => {                                             
+       86 +    await request(app)                                        
+       87 +      .post('/api/auth/register')                             
+       88 +      .send({ name: 'Alice', email: 'alice@example.com', passw
+          +ord: 'password123' });                                        
+       89 +                                                              
+       90 +    const { body } = await request(app)                       
+       91 +      .post('/api/auth/login')                                
+       92 +      .send({ email: 'alice@example.com', password: 'password1
+          +23' });                                                       
+       93 +                                                              
+       94 +    const res = await request(app)                            
+       95 +      .post('/api/events')                                    
+       96 +      .set('Authorization', `Bearer ${body.token}`)           
+       97 +      .send({});                                              
+       98 +                                                              
+       99 +    expect(res.status).toBe(403);                             
+      100 +  });                                                         
+      101  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — 404. Committing.
+
+  Committed 8b448a1 (ctrl+o to expand)
+
+● GREEN — authorizeAdmin middleware + stub events route:
+
+● Write(backend\src\middleware\authorizeAdmin.js)
+  ⎿  Wrote 8 lines to backend\src\middleware\authorizeAdmin.js
+      1 function authorizeAdmin(req, res, next) {
+      2   if (req.user?.role !== 'admin') {
+      3     return res.status(403).json({ message: 'Admin access required
+        ' });
+      4   }
+      5   next();
+      6 }
+      7 
+      8 module.exports = authorizeAdmin;
+
+● Write(backend\src\routes\events.js)
+  ⎿  Wrote 10 lines to backend\src\routes\events.js
+       1 const { Router } = require('express');
+       2 const authenticate = require('../middleware/authenticate');
+       3 const authorizeAdmin = require('../middleware/authorizeAdmin');
+       4 
+       5 const router = Router();
+       7 // shortcut: stub only; full event CRUD added in events feature
+       8 router.post('/', authenticate, authorizeAdmin, (req, res) => res
+         .status(201).json({}));
+       9 
+      10 module.exports = router;
+     … +1 line (ctrl+o to expand)
+● Update(backend\src\app.js)
+  ⎿  Added 2 lines
+       1  const express = require('express');
+       2  const authRouter = require('./routes/auth');
+       3  const bookingsRouter = require('./routes/bookings');
+       4 +const eventsRouter = require('./routes/events');               
+       5  
+       6  const app = express();
+       7  app.use(express.json());
+       8  app.use('/api/auth', authRouter);
+       9  app.use('/api/bookings', bookingsRouter);
+      10 +app.use('/api/events', eventsRouter);                          
+      11  
+      12  module.exports = app;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 7/7 green. Committing.
+
+  Committed 0d577bb (ctrl+o to expand)
+
+● All 6 behaviors done. Here's the final state:
+
+  ┌─────┬───────────────────────────────────┬────────┐
+  │  #  │             Behaviour             │ Status │
+  ├─────┼───────────────────────────────────┼────────┤
+  │ 1   │ Duplicate email → 400             │ ✓      │
+  ├─────┼───────────────────────────────────┼────────┤
+  │ 2   │ Missing fields → 400              │ ✓      │
+  ├─────┼───────────────────────────────────┼────────┤
+  │ 3   │ Correct credentials → 200 + JWT   │ ✓      │
+  ├─────┼───────────────────────────────────┼────────┤
+  │ 4   │ Wrong password → 401              │ ✓      │
+  ├─────┼───────────────────────────────────┼────────┤
+  │ 5   │ No token on protected route → 401 │ ✓      │
+  ├─────┼───────────────────────────────────┼────────┤
+  │ 6   │ Normal user on admin route → 403  │ ✓      │
+  └─────┴───────────────────────────────────┴────────┘
+
+  Key things to understand for the interview:
+  - err.code === 11000 is MongoDB's unique index violation signal — it's not a
+  Mongoose error, it's a driver-level code.
+  - We call user.validate() before bcrypt.hash because bcrypt throws a TypeError
+  on undefined, not a Mongoose ValidationError — the ordering matters.
+  - authorizeAdmin must come after authenticate in the middleware chain, because
+  it reads req.user which authenticate sets.
+
+  What I didn't add: a test that a valid token on GET /api/bookings/me actually
+  returns 200 (that's covered when we build the bookings feature). The .env
+  change (JWT_SECRET) isn't committed — you'll need to add that to any deployed
+  environment manually.
+
+✻ Brewed for 5m 0s
+
+※ recap: All 6 auth behaviours are TDD-green and committed. Next step is building the events feature: POST /api/events with full validation. (disable recaps in /config)

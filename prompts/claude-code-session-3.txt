@@ -1,0 +1,1548 @@
+ ▐▛███▜▌   Claude Code v2.1.168
+▝▜█████▛▘  Sonnet 4.6 · Claude Pro
+  ▘▘ ▝▝    ~\Music\event-ticket-booking
+
+
+❯ Now bookings, strict TDD. Each behaviour gets its own RED commit that         
+  genuinely fails first, then minimal GREEN:                                    
+                                                                                
+  User books tickets → 201, booking stored with user, event, tickets,           
+  totalPrice, bookedAt, status "confirmed"                                      
+  Seats available decrease by the number of tickets                             
+  totalPrice = ticket price at booking time × tickets, and stays the same if    
+  the event price changes later                                                 
+  Tickets of 0, negative or a decimal → 400, and seats don't change             
+  More tickets than seats available → 400, and seats don't change               
+  Booking an event that has already started → 400                               
+  Booking a non-existent event → 404                                            
+  GET /api/bookings/me returns only my bookings                                 
+  Owner cancels → status "cancelled" and tickets returned to seats              
+  Another user cannot cancel my booking → 403                                   
+  Cannot cancel twice → 400                                                     
+  Cannot cancel after the event has started → 400                               
+  Two simultaneous bookings for the last seats can't oversell. Use an atomic    
+  findOneAndUpdate with a condition seatsAvailable >= tickets.                  
+
+● Let me read the existing codebase structure before writing any tests.
+
+  Searched for 3 patterns, read 6 files (ctrl+o to expand)
+
+● Good. Let me also check the event service and auth test for patterns.
+
+  Read 2 files (ctrl+o to expand)
+
+● Let me check the package.json and existing test helpers before writing
+  anything.
+
+  Read 2 files (ctrl+o to expand)
+
+● Let me check the auth service to see the JWT payload shape.
+
+  Read 1 file (ctrl+o to expand)
+
+● Good. I have the full picture. Here's the approach: each of the 13 behaviors
+  gets its own RED commit (one failing test), then a minimal GREEN commit. I'll
+  work through them in the order you listed, building the implementation
+  incrementally.
+
+  Starting with behavior 1 — POST /api/events/:id/book returning 201 with the
+  booking fields. The test will fail immediately because no route exists yet.
+
+  ---
+  Behavior 1 — RED
+
+● Write(backend\tests\bookings.test.js)
+  ⎿  Wrote 64 lines to backend\tests\bookings.test.js
+       1 require('dotenv').config({ path: require('path').join(__dirname,
+          '../.env') });
+       2 const request = require('supertest');
+       3 const mongoose = require('mongoose');
+       4 const app = require('../src/app');
+       6 
+       7 let adminToken, userToken;
+       8 
+       9 beforeAll(async () => {
+      10   if (mongoose.connection.readyState === 0) {
+     … +67 lines (ctrl+o to expand)
+
+  Ran 3 shell commands (ctrl+o to expand)
+
+● RED confirmed — 404 because no route exists. Committing the RED test.
+
+  Committed 2ee6eb8 (ctrl+o to expand)
+
+● Behavior 1 — GREEN
+
+  Now I'll create the minimum implementation: Booking model, service,
+  controller, and add the route. No seat decrement, no validation — just the
+  happy path.
+
+● Write(backend\src\models\Booking.js)
+  ⎿  Wrote 12 lines to backend\src\models\Booking.js
+       1 const mongoose = require('mongoose');
+       2 
+       4   user:       { type: mongoose.Schema.Types.ObjectId, ref: 'User
+         ', required: true },
+       5   event:      { type: mongoose.Schema.Types.ObjectId, ref: 'Even
+       6   tickets:    { type: Number, required: true },
+       7   totalPrice: { type: Number, required: true },
+       8   bookedAt:   { type: Date, default: Date.now },
+         default: 'confirmed' },
+      10 });
+     … +5 lines (ctrl+o to expand)
+
+● Write(backend\src\services\bookingService.js)
+  ⎿  Wrote 14 lines to backend\src\services\bookingService.js
+       1 const Booking = require('../models/Booking');
+       2 const Event = require('../models/Event');
+       3 
+       4 async function bookEvent(userId, eventId, tickets) {
+       5   const event = await Event.findById(eventId);
+       6   return Booking.create({
+       7     user: userId,
+       8     event: eventId,
+       9     tickets,
+      10     totalPrice: event.ticketPrice * tickets,
+     … +4 lines (ctrl+o to expand)
+
+● Write(backend\src\controllers\bookingController.js)
+  ⎿  Wrote 12 lines to backend\src\controllers\bookingController.js
+       1 const { bookEvent } = require('../services/bookingService');
+       2 
+       3 async function book(req, res) {
+       5     const booking = await bookEvent(req.user.id, req.params.id, 
+         req.body.tickets);
+       6     res.status(201).json(booking);
+       7   } catch (err) {
+       8     res.status(err.status || 500).json({ message: err.message })
+       9   }
+      10 }
+     … +3 lines (ctrl+o to expand)
+
+● Update(backend\src\routes\events.js)
+  ⎿  Added 1 line
+      2  const authenticate = require('../middleware/authenticate');
+      3  const authorizeAdmin = require('../middleware/authorizeAdmin');
+      4  const { create, listUpcoming, search, update, remove, addSeatsHa
+         ndler } = require('../controllers/eventController');
+      5 +const { book } = require('../controllers/bookingController');   
+      6  
+      7  const router = Router();
+      8  
+
+● Update(backend\src\routes\events.js)
+  ⎿  Added 1 line
+      12  router.put('/:id', authenticate, authorizeAdmin, update);
+      13  router.delete('/:id', authenticate, authorizeAdmin, remove);
+      14  router.post('/:id/add-seats', authenticate, authorizeAdmin, add
+          SeatsHandler);
+      15 +router.post('/:id/book', authenticate, book);                  
+      16  
+      17  module.exports = router;
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● GREEN. Let me verify all existing tests still pass.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All 27 tests pass. Committing GREEN.
+  Committed 4b53de1 (ctrl+o to expand)
+
+● ---
+  Behavior 2 — seats decrease — RED
+
+  The test checks that seatsAvailable drops by the number of tickets booked. The
+  current service doesn't do any $inc, so it will fail.
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 9 lines
+      61      expect(res.body.event).toBeDefined();
+      62      expect(res.body.user).toBeDefined();
+      63    });
+      64 +                                                               
+      65 +  it('decreases seatsAvailable by the number of tickets booked'
+         +, async () => {                                                
+      66 +    const { body: ev } = await postEvent(adminToken, { ...baseE
+         +vent(), seatsAvailable: 10 });                                 
+      67 +                                                               
+      68 +    await bookTickets(userToken, ev._id, 3);                   
+      69 +                                                               
+      70 +    const { body: events } = await request(app).get('/api/event
+         +s');                                                           
+      71 +    expect(events.find(e => e._id === ev._id).seatsAvailable).t
+         +oBe(7);                                                        
+      72 +  });                                                          
+      73  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — seats stayed at 10 instead of dropping to 7. Committing, then adding the
+  $inc.
+
+  Committed 191b201 (ctrl+o to expand)
+
+● Behavior 2 — GREEN — add $inc to the service (non-atomic for now; behavior 13
+  will make it atomic).
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 1 line
+      3  
+      4  async function bookEvent(userId, eventId, tickets) {
+      5    const event = await Event.findById(eventId);
+      6 +  await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailabl
+        +e: -tickets } });                                               
+      7    return Booking.create({
+      8      user: userId,
+      9      event: eventId,
+
+  Committed 505daea, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  Behavior 3 — totalPrice locked — RED
+
+  The test: book at price 100, then admin changes price to 999, then verify the
+  stored booking's totalPrice is still 200. I'll query the Booking model
+  directly in the test to avoid depending on GET /api/bookings/me (which isn't
+  implemented yet).
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 1 line
+      3  const mongoose = require('mongoose');
+      4  const app = require('../src/app');
+      5  const User = require('../src/models/User');
+      6 +const Booking = require('../src/models/Booking');               
+      7  
+      8  let adminToken, userToken;
+      9  
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 10 lines
+      71      const { body: events } = await request(app).get('/api/event
+          s');
+      72      expect(events.find(e => e._id === ev._id).seatsAvailable).t
+          oBe(7);
+      73    });
+      74 +                                                               
+      75 +  it('totalPrice is locked at booking time and unchanged if eve
+         +nt price changes', async () => {                               
+      76 +    const { body: ev } = await postEvent(adminToken, { ...baseE
+         +vent(), ticketPrice: 100 });                                   
+      77 +    const { body: b } = await bookTickets(userToken, ev._id, 2)
+         +;                                                              
+      78 +                                                               
+      79 +    await request(app).put(`/api/events/${ev._id}`).set('Author
+         +ization', `Bearer ${adminToken}`).send({ ticketPrice: 999 });  
+      80 +                                                               
+      81 +    const stored = await Booking.findById(b._id);              
+      82 +    expect(stored.totalPrice).toBe(200);                       
+      83 +  });                                                          
+      84  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● Behavior 3 is already green — totalPrice stored correctly by the behavior 1
+  implementation. The test still documents the requirement; committing it as a
+  documentation test commit.
+
+  Committed b412e05 (ctrl+o to expand)
+
+● ---
+  Behavior 4 — invalid tickets (0, negative, decimal) → 400, seats unchanged — 
+  RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 30 lines
+       81      const stored = await Booking.findById(b._id);
+       82      expect(stored.totalPrice).toBe(200);
+       83    });
+       84 +                                                              
+       85 +  it('returns 400 for 0 tickets and seats do not change', asyn
+          +c () => {                                                     
+       86 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 10 });                               
+       87 +                                                              
+       88 +    const res = await bookTickets(userToken, ev._id, 0);      
+       89 +                                                              
+       90 +    expect(res.status).toBe(400);                             
+       91 +    const { body: events } = await request(app).get('/api/even
+          +ts');                                                         
+       92 +    expect(events.find(e => e._id === ev._id).seatsAvailable).
+          +toBe(10);                                                     
+       93 +  });                                                         
+       94 +                                                              
+       95 +  it('returns 400 for negative tickets and seats do not change
+          +', async () => {                                              
+       96 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 10 });                               
+       97 +                                                              
+       98 +    const res = await bookTickets(userToken, ev._id, -1);     
+       99 +                                                              
+      100 +    expect(res.status).toBe(400);                             
+      101 +    const { body: events } = await request(app).get('/api/even
+          +ts');                                                         
+      102 +    expect(events.find(e => e._id === ev._id).seatsAvailable).
+          +toBe(10);                                                     
+      103 +  });                                                         
+      104 +                                                              
+      105 +  it('returns 400 for decimal tickets and seats do not change'
+          +, async () => {                                               
+      106 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 10 });                               
+      107 +                                                              
+      108 +    const res = await bookTickets(userToken, ev._id, 1.5);    
+      109 +                                                              
+      110 +    expect(res.status).toBe(400);                             
+      111 +    const { body: events } = await request(app).get('/api/even
+          +ts');                                                         
+      112 +    expect(events.find(e => e._id === ev._id).seatsAvailable).
+          +toBe(10);                                                     
+      113 +  });                                                         
+      114  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — all three invalid-ticket tests fail (201 instead of 400). Committing.
+
+  Committed 4c48357 (ctrl+o to expand)
+
+● Behavior 4 — GREEN — validate tickets at the top of the service, before any DB
+  call.
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+      2  const Event = require('../models/Event');
+      3  
+      4  async function bookEvent(userId, eventId, tickets) {
+      5 +  if (!Number.isInteger(tickets) || tickets < 1)                
+      6 +    throw { status: 400, message: 'Tickets must be a whole numbe
+        +r >= 1' };                                                      
+      7    const event = await Event.findById(eventId);
+      8    await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailabl
+         e: -tickets } });
+      9    return Booking.create({
+
+  Committed 8dc5d49, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  Behavior 5 — oversell → 400, seats unchanged — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 10 lines
+      111      const { body: events } = await request(app).get('/api/even
+           ts');
+      112      expect(events.find(e => e._id === ev._id).seatsAvailable).
+           toBe(10);
+      113    });
+      114 +                                                              
+      115 +  it('returns 400 when tickets exceed seatsAvailable and seats
+          + do not change', async () => {                                
+      116 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 5 });                                
+      117 +                                                              
+      118 +    const res = await bookTickets(userToken, ev._id, 10);     
+      119 +                                                              
+      120 +    expect(res.status).toBe(400);                             
+      121 +    const { body: events } = await request(app).get('/api/even
+          +ts');                                                         
+      122 +    expect(events.find(e => e._id === ev._id).seatsAvailable).
+          +toBe(5);                                                      
+      123 +  });                                                         
+      124  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — 201 instead of 400, and seats dropped to -5. Committing, then adding the
+  check.
+
+  Committed a495ecc (ctrl+o to expand)
+
+● Behavior 5 — GREEN
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+       5    if (!Number.isInteger(tickets) || tickets < 1)
+       6      throw { status: 400, message: 'Tickets must be a whole numb
+          er >= 1' };
+       7    const event = await Event.findById(eventId);
+       8 +  if (event.seatsAvailable < tickets)                          
+       9 +    throw { status: 400, message: 'Not enough seats available' 
+         +};                                                             
+      10    await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailab
+          le: -tickets } });
+      11    return Booking.create({
+      12      user: userId,
+
+  Committed 4a348ca, ran 1 shell command (ctrl+o to expand)
+● ---
+  Behavior 6 — booking a past event → 400 — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 8 lines
+      121      const { body: events } = await request(app).get('/api/even
+           ts');
+      122      expect(events.find(e => e._id === ev._id).seatsAvailable).
+           toBe(5);
+      123    });
+      124 +                                                              
+      125 +  it('returns 400 when booking an event that has already start
+          +ed', async () => {                                            
+      126 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), dateTime: past() });                                 
+      127 +                                                              
+      128 +    const res = await bookTickets(userToken, ev._id, 1);      
+      129 +                                                              
+      130 +    expect(res.status).toBe(400);                             
+      131 +  });                                                         
+      132  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED. Committing, then adding the date check.
+
+  Committed ebb90a6 (ctrl+o to expand)
+
+● Behavior 6 — GREEN
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+       5    if (!Number.isInteger(tickets) || tickets < 1)
+       6      throw { status: 400, message: 'Tickets must be a whole numb
+          er >= 1' };
+       7    const event = await Event.findById(eventId);
+       8 +  if (event.dateTime <= new Date())                            
+       9 +    throw { status: 400, message: 'Event has already started' }
+         +;                                                              
+      10    if (event.seatsAvailable < tickets)
+      11      throw { status: 400, message: 'Not enough seats available' 
+          };
+      12    await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailab
+          le: -tickets } });
+
+  Committed 4baaee4, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  Behavior 7 — non-existent event → 404 — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 8 lines
+      129  
+      130      expect(res.status).toBe(400);
+      131    });
+      132 +                                                              
+      133 +  it('returns 404 when booking a non-existent event', async ()
+          + => {                                                         
+      134 +    const fakeId = new mongoose.Types.ObjectId();             
+      135 +                                                              
+      136 +    const res = await bookTickets(userToken, fakeId, 1);      
+      137 +                                                              
+      138 +    expect(res.status).toBe(404);                             
+      139 +  });                                                         
+      140  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — currently throws a 500 (null dereference when event is null).
+  Committing, then adding the guard.
+
+  Committed dd3b09e (ctrl+o to expand)
+
+● Behavior 7 — GREEN
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+       5    if (!Number.isInteger(tickets) || tickets < 1)
+       6      throw { status: 400, message: 'Tickets must be a whole numb
+          er >= 1' };
+       7    const event = await Event.findById(eventId);
+       8 +  if (!event)                                                  
+       9 +    throw { status: 404, message: 'Event not found' };         
+      10    if (event.dateTime <= new Date())
+      11      throw { status: 400, message: 'Event has already started' }
+          ;
+      12    if (event.seatsAvailable < tickets)
+
+  Committed 49158c8, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  Behavior 8 — GET /api/bookings/me returns only my bookings — RED
+
+  The stub currently returns { bookings: [] } instead of an array of the
+  caller's real bookings.
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 18 lines
+      138      expect(res.status).toBe(404);
+      139    });
+      140  });
+      141 +                                                              
+      142 +describe('GET /api/bookings/me', () => {                      
+      143 +  it('returns only the authenticated users own bookings', asyn
+          +c () => {                                                     
+      144 +    const { body: ev } = await postEvent(adminToken, baseEvent
+          +());                                                          
+      145 +    await bookTickets(userToken, ev._id, 1);                  
+      146 +                                                              
+      147 +    // register and log in a second user                      
+      148 +    await request(app).post('/api/auth/register').send({ name:
+          + 'User2', email: 'user2@example.com', password: 'password123' 
+          +});                                                           
+      149 +    const { body: { token: user2Token } } = await request(app)
+          +.post('/api/auth/login').send({ email: 'user2@example.com', pa
+          +ssword: 'password123' });                                     
+      150 +    await bookTickets(user2Token, ev._id, 1);                 
+      151 +                                                              
+      152 +    const res = await request(app).get('/api/bookings/me').set
+          +('Authorization', `Bearer ${userToken}`);                     
+      153 +                                                              
+      154 +    expect(res.status).toBe(200);                             
+      155 +    expect(Array.isArray(res.body)).toBe(true);               
+      156 +    expect(res.body.length).toBe(1);                          
+      157 +  });                                                         
+      158 +});                                                           
+
+  Ran 1 shell command (ctrl+o to expand)
+
+❯ For the rest of this session: never use cd or Set-Location. Run git as: git   
+  -C "C:/Users/athar/Music/event-ticket-booking" <command>, with git add and    
+  git commit as separate commands. Run tests as: npm test --prefix backend.     
+  Also add this rule to CLAUDE.md under "Commits".                              
+
+● Saving that to memory and updating CLAUDE.md now.
+
+  Read 2 files (ctrl+o to expand)
+
+● Update(CLAUDE.md)
+  ⎿  Added 1 line
+      27  - Every commit where AI helped must end with two blank lines, o
+          ne line on how AI was used, then:
+      28    `Co-authored-by: Claude <noreply@anthropic.com>`
+      29  - Ask me before committing; never push without asking.
+      30 +- Shell rules: never use `cd` or `Set-Location`. Run git as `gi
+         +t -C "C:/Users/athar/Music/event-ticket-booking" <command>` wit
+         +h add and commit as separate commands. Run tests as `npm test -
+         +-prefix backend` from the project root.                        
+      31  
+      32  ## Stack
+      33  
+
+● Now save a feedback memory and create the MEMORY.md index.
+
+● Write(.claude\projects\C--Users-athar-Music-event-ticket-booking\memory\feedba
+       ck_shell_commands.md)
+  ⎿  Wrote 15 lines to .claude\projects\C--Users-athar-Music-event-ticket-b
+     ooking\memory\feedback_shell_commands.md
+       1 ---
+       2 name: feedback_shell_commands
+         roject — never cd/Set-Location
+       4 metadata:
+       5   type: feedback
+       7 
+       8 Never use `cd` or `Set-Location`. Always run commands from the p
+         roject root.
+      10 - Git: `git -C "C:/Users/athar/Music/event-ticket-booking" <comm
+         and>` — `add` and `commit` are always separate calls
+     … +10 lines (ctrl+o to expand)
+
+● Write(.claude\projects\C--Users-athar-Music-event-ticket-booking\memory\MEMORY
+       .md)
+  ⎿  Wrote 5 lines to .claude\projects\C--Users-athar-Music-event-ticket-bo
+     oking\memory\MEMORY.md
+      1 # Memory Index
+      2 
+      3 - [Commit rules](feedback_commits.md) — auto-commit each TDD step
+         (RED test first, then GREEN impl), no asking, co-author line alw
+        ays
+        r test commit; GREEN = minimum code only; git from project root w
+        ithout cd
+      5 - [Shell commands](feedback_shell_commands.md) — never cd/Set-Loc
+        ation; git -C "C:/Users/athar/Music/event-ticket-booking"; npm te
+        st --prefix backend
+
+● Done. CLAUDE.md updated under "Commits" and the rule is in memory. Resuming —
+  running the behavior 8 RED test.
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● RED — res.body is { bookings: [] } (an object), not an array. Committing.
+
+  Committed 2f04ab6, ran 1 shell command (ctrl+o to expand)
+● Behavior 8 — GREEN — implement getMyBookings in the service, add myBookings
+  controller, and replace the stub route.
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 5 lines, removed 1 line
+      20    });
+      21  }
+      22  
+      23 -module.exports = { bookEvent };                                
+      23 +async function getMyBookings(userId) {                         
+      24 +  return Booking.find({ user: userId });                       
+      25 +}                                                              
+      26 +                                                               
+      27 +module.exports = { bookEvent, getMyBookings };                 
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Added 1 line, removed 1 line
+      1 -const { bookEvent } = require('../services/bookingService');    
+      1 +const { bookEvent, getMyBookings } = require('../services/bookin
+        +gService');                                                     
+      2  
+      3  async function book(req, res) {
+      4    try {
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Added 6 lines, removed 1 line
+       9    }
+      10  }
+      11  
+      12 -module.exports = { book };                                     
+      12 +async function myBookings(req, res) {                          
+      13 +  const bookings = await getMyBookings(req.user.id);           
+      14 +  res.json(bookings);                                          
+      15 +}                                                              
+      16 +                                                               
+      17 +module.exports = { book, myBookings };                         
+
+● Write(backend\src\routes\bookings.js)
+  ⎿  Added 2 lines, removed 2 lines
+      1  const { Router } = require('express');
+      2  const authenticate = require('../middleware/authenticate');
+      3 +const { myBookings } = require('../controllers/bookingController
+        +');                                                             
+      4  
+      5  const router = Router();
+      6  
+      6 -// shortcut: stub only; full booking logic added in bookings fea
+        -ture                                                            
+      7 -router.get('/me', authenticate, (req, res) => res.json({ booking
+        -s: [] }));                                                      
+      7 +router.get('/me', authenticate, myBookings);                    
+      8  
+      9  module.exports = router;
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● All 36 pass. Committing.
+
+  Committed a777d02, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  Behavior 9 — owner cancels: status → "cancelled", seats returned — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 17 lines
+      156      expect(res.body.length).toBe(1);
+      157    });
+      158  });
+      159 +                                                              
+      160 +describe('POST /api/bookings/:id/cancel', () => {             
+      161 +  it('owner can cancel: status becomes cancelled and seats are
+          + restored', async () => {                                     
+      162 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 10 });                               
+      163 +    const { body: booking } = await bookTickets(userToken, ev.
+          +_id, 3);                                                      
+      164 +                                                              
+      165 +    const res = await request(app)                            
+      166 +      .post(`/api/bookings/${booking._id}/cancel`)            
+      167 +      .set('Authorization', `Bearer ${userToken}`);           
+      168 +                                                              
+      169 +    expect(res.status).toBe(200);                             
+      170 +    expect(res.body.status).toBe('cancelled');                
+      171 +                                                              
+      172 +    const { body: events } = await request(app).get('/api/even
+          +ts');                                                         
+      173 +    expect(events.find(e => e._id === ev._id).seatsAvailable).
+          +toBe(10);                                                     
+      174 +  });                                                         
+      175 +});                                                           
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — 404 because the cancel route doesn't exist yet. Committing.
+
+  Committed a6985a6, ran 1 shell command (ctrl+o to expand)
+
+● Behavior 9 — GREEN — add cancelBooking to the service (no
+  ownership/double-cancel/date checks yet), add cancel controller, add the
+  route.
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 10 lines, removed 1 line
+      24    return Booking.find({ user: userId });
+      25  }
+      26  
+      27 -module.exports = { bookEvent, getMyBookings };                 
+      27 +async function cancelBooking(userId, bookingId) {              
+      28 +  const booking = await Booking.findById(bookingId).populate('e
+         +vent');                                                        
+      29 +  if (!booking)                                                
+      30 +    throw { status: 404, message: 'Booking not found' };       
+      31 +  booking.status = 'cancelled';                                
+      32 +  await Event.findByIdAndUpdate(booking.event._id, { $inc: { se
+         +atsAvailable: booking.tickets } });                            
+      33 +  return booking.save();                                       
+      34 +}                                                              
+      35 +                                                               
+      36 +module.exports = { bookEvent, getMyBookings, cancelBooking };  
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Added 1 line, removed 1 line
+      1 -const { bookEvent, getMyBookings } = require('../services/bookin
+        -gService');                                                     
+      1 +const { bookEvent, getMyBookings, cancelBooking } = require('../
+        +services/bookingService');                                      
+      2  
+      3  async function book(req, res) {
+      4    try {
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Added 10 lines, removed 1 line
+      14    res.json(bookings);
+      15  }
+      16  
+      17 -module.exports = { book, myBookings };                         
+      17 +async function cancel(req, res) {                              
+      18 +  try {                                                        
+      19 +    const booking = await cancelBooking(req.user.id, req.params
+         +.id);                                                          
+      20 +    res.json(booking);                                         
+      21 +  } catch (err) {                                              
+      22 +    res.status(err.status || 500).json({ message: err.message }
+         +);                                                             
+      23 +  }                                                            
+      24 +}                                                              
+      25 +                                                               
+      26 +module.exports = { book, myBookings, cancel };                 
+
+● Update(backend\src\routes\bookings.js)
+  ⎿  Added 2 lines, removed 1 line
+       1  const { Router } = require('express');
+       2  const authenticate = require('../middleware/authenticate');
+       3 -const { myBookings } = require('../controllers/bookingControlle
+         -r');                                                           
+       3 +const { myBookings, cancel } = require('../controllers/bookingC
+         +ontroller');                                                   
+       4  
+       5  const router = Router();
+       6  
+       7  router.get('/me', authenticate, myBookings);
+       8 +router.post('/:id/cancel', authenticate, cancel);              
+       9  
+      10  module.exports = router;
+
+  Committed 3497cb0, ran 2 shell commands (ctrl+o to expand)
+
+● ---
+  Behavior 10 — another user cannot cancel my booking → 403 — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 14 lines
+      172      const { body: events } = await request(app).get('/api/even
+           ts');
+      173      expect(events.find(e => e._id === ev._id).seatsAvailable).
+           toBe(10);
+      174    });
+      175 +                                                              
+      176 +  it('returns 403 when another user tries to cancel someone el
+          +ses booking', async () => {                                   
+      177 +    const { body: ev } = await postEvent(adminToken, baseEvent
+          +());                                                          
+      178 +    const { body: booking } = await bookTickets(userToken, ev.
+          +_id, 1);                                                      
+      179 +                                                              
+      180 +    await request(app).post('/api/auth/register').send({ name:
+          + 'User2', email: 'user2@example.com', password: 'password123' 
+          +});                                                           
+      181 +    const { body: { token: user2Token } } = await request(app)
+          +.post('/api/auth/login').send({ email: 'user2@example.com', pa
+          +ssword: 'password123' });                                     
+      182 +                                                              
+      183 +    const res = await request(app)                            
+      184 +      .post(`/api/bookings/${booking._id}/cancel`)            
+      185 +      .set('Authorization', `Bearer ${user2Token}`);          
+      186 +                                                              
+      187 +    expect(res.status).toBe(403);                             
+      188 +  });                                                         
+      189  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — user2 currently succeeds (200) instead of 403. Committing.
+
+  Committed 9906187, ran 1 shell command (ctrl+o to expand)
+
+● Behavior 10 — GREEN
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+      28    const booking = await Booking.findById(bookingId).populate('e
+          vent');
+      29    if (!booking)
+      30      throw { status: 404, message: 'Booking not found' };
+      31 +  if (booking.user.toString() !== userId.toString())           
+      32 +    throw { status: 403, message: 'Not your booking' };        
+      33    booking.status = 'cancelled';
+      34    await Event.findByIdAndUpdate(booking.event._id, { $inc: { se
+          atsAvailable: booking.tickets } });
+      35    return booking.save();
+
+  Committed 7c46b7f, ran 2 shell commands (ctrl+o to expand)
+
+● ---
+  Behavior 11 — cannot cancel twice → 400 — RED
+
+● Update(backend\tests\bookings.test.js)  ⎿  Added 10 lines
+      186  
+      187      expect(res.status).toBe(403);
+      188    });
+      189 +                                                              
+      190 +  it('returns 400 when cancelling an already cancelled booking
+          +', async () => {                                              
+      191 +    const { body: ev } = await postEvent(adminToken, baseEvent
+          +());                                                          
+      192 +    const { body: booking } = await bookTickets(userToken, ev.
+          +_id, 1);                                                      
+      193 +                                                              
+      194 +    await request(app).post(`/api/bookings/${booking._id}/canc
+          +el`).set('Authorization', `Bearer ${userToken}`);             
+      195 +    const res = await request(app).post(`/api/bookings/${booki
+          +ng._id}/cancel`).set('Authorization', `Bearer ${userToken}`); 
+      196 +                                                              
+      197 +    expect(res.status).toBe(400);                             
+      198 +  });                                                         
+      199  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — second cancel returns 200 instead of 400. Committing.
+
+  Committed 965f71f, ran 1 shell command (ctrl+o to expand)
+
+● Behavior 11 — GREEN
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+      30      throw { status: 404, message: 'Booking not found' };
+      31    if (booking.user.toString() !== userId.toString())
+      32      throw { status: 403, message: 'Not your booking' };
+      33 +  if (booking.status === 'cancelled')                          
+      34 +    throw { status: 400, message: 'Booking already cancelled' }
+         +;                                                              
+      35    booking.status = 'cancelled';
+      36    await Event.findByIdAndUpdate(booking.event._id, { $inc: { se
+          atsAvailable: booking.tickets } });
+      37    return booking.save();
+
+  Committed c2d61e8, ran 3 shell commands (ctrl+o to expand)
+
+● ---
+  Behavior 12 — cannot cancel after event has started → 400 — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 15 lines
+      196  
+      197      expect(res.status).toBe(400);
+      198    });
+      199 +                                                              
+      200 +  it('returns 400 when cancelling after the event has started'
+          +, async () => {                                               
+      201 +    // book against a future event, then directly update it to
+          + be in the past to simulate it starting                       
+      202 +    const { body: ev } = await postEvent(adminToken, baseEvent
+          +());                                                          
+      203 +    const { body: booking } = await bookTickets(userToken, ev.
+          +_id, 1);                                                      
+      204 +                                                              
+      205 +    const Event = require('../src/models/Event');             
+      206 +    await Event.findByIdAndUpdate(ev._id, { dateTime: past() }
+          +);                                                            
+      207 +                                                              
+      208 +    const res = await request(app)                            
+      209 +      .post(`/api/bookings/${booking._id}/cancel`)            
+      210 +      .set('Authorization', `Bearer ${userToken}`);           
+      211 +                                                              
+      212 +    expect(res.status).toBe(400);                             
+      213 +  });                                                         
+      214  });
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — returns 200 instead of 400. Committing.
+
+  Committed b5023c2, ran 1 shell command (ctrl+o to expand)
+
+● Behavior 12 — GREEN
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+      32      throw { status: 403, message: 'Not your booking' };
+      33    if (booking.status === 'cancelled')
+      34      throw { status: 400, message: 'Booking already cancelled' }
+          ;
+      35 +  if (booking.event.dateTime <= new Date())                    
+      36 +    throw { status: 400, message: 'Event has already started' }
+         +;                                                              
+      37    booking.status = 'cancelled';
+      38    await Event.findByIdAndUpdate(booking.event._id, { $inc: { se
+          atsAvailable: booking.tickets } });
+      39    return booking.save();
+
+  Committed 7b877fd, ran 2 shell commands (ctrl+o to expand)
+
+● ---
+  Behavior 13 — concurrent bookings cannot oversell (atomic) — RED
+
+  The test sends two simultaneous bookings for the last available seat. With the
+  current non-atomic check (event.seatsAvailable < tickets read before the
+  update), both requests can pass the check and both decrement, leaving seats at
+  -1.
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 21 lines
+      212      expect(res.status).toBe(400);
+      213    });
+      214  });
+      215 +                                                              
+      216 +describe('concurrent booking', () => {                        
+      217 +  it('two simultaneous bookings for the last seat cannot overs
+          +ell', async () => {                                           
+      218 +    await request(app).post('/api/auth/register').send({ name:
+          + 'User2', email: 'user2@example.com', password: 'password123' 
+          +});                                                           
+      219 +    const { body: { token: user2Token } } = await request(app)
+          +.post('/api/auth/login').send({ email: 'user2@example.com', pa
+          +ssword: 'password123' });                                     
+      220 +                                                              
+      221 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 1 });                                
+      222 +                                                              
+      223 +    const [r1, r2] = await Promise.all([                      
+      224 +      bookTickets(userToken,  ev._id, 1),                     
+      225 +      bookTickets(user2Token, ev._id, 1),                     
+      226 +    ]);                                                       
+      227 +                                                              
+      228 +    const statuses = [r1.status, r2.status].sort();           
+      229 +    expect(statuses).toEqual([200, 201]);                     
+      230 +                                                              
+      231 +    const Event = require('../src/models/Event');             
+      232 +    const updated = await Event.findById(ev._id);             
+      233 +    expect(updated.seatsAvailable).toBe(0);                   
+      234 +  });                                                         
+      235 +});                                                           
+
+● Wait — the expectation is wrong. I need to fix that: [201, 400] is the
+  expected sorted result (one succeeds, one is rejected), not [200, 201].
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 2 lines, removed 2 lines
+      225        bookTickets(user2Token, ev._id, 1),
+      226      ]);
+      227  
+      228 -    const statuses = [r1.status, r2.status].sort();           
+      229 -    expect(statuses).toEqual([200, 201]);                     
+      228 +    const statuses = [r1.status, r2.status].sort((a, b) => a -
+          + b);                                                          
+      229 +    expect(statuses).toEqual([201, 400]);                     
+      230  
+      231      const Event = require('../src/models/Event');
+      232      const updated = await Event.findById(ev._id);
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● RED — both returned 201 (both oversold). The non-atomic check let both
+  through. Committing, then replacing with atomic findOneAndUpdate.
+
+  Committed 962d9bb, ran 1 shell command (ctrl+o to expand)
+
+● Behavior 13 — GREEN — replace the two-step read+update with a single atomic
+  findOneAndUpdate whose condition includes seatsAvailable >= tickets. This
+  eliminates the race window entirely.
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 7 lines, removed 2 lines
+       9      throw { status: 404, message: 'Event not found' };
+      10    if (event.dateTime <= new Date())
+      11      throw { status: 400, message: 'Event has already started' }
+          ;
+      12 -  if (event.seatsAvailable < tickets)                          
+      12 +  // atomic: condition + decrement in one operation prevents ov
+         +ersell under concurrent requests                               
+      13 +  const updated = await Event.findOneAndUpdate(                
+      14 +    { _id: eventId, seatsAvailable: { $gte: tickets } },       
+      15 +    { $inc: { seatsAvailable: -tickets } },                    
+      16 +    { returnDocument: 'after' }                                
+      17 +  );                                                           
+      18 +  if (!updated)                                                
+      19      throw { status: 400, message: 'Not enough seats available' 
+          };
+      14 -  await Event.findByIdAndUpdate(eventId, { $inc: { seatsAvailab
+         -le: -tickets } });                                             
+      20    return Booking.create({
+      21      user: userId,
+      22      event: eventId,
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 41/41. Also committing the CLAUDE.md change in this commit.
+
+  Committed 67e667e, ran 1 shell command (ctrl+o to expand)
+
+● All 13 behaviors done. Here's the final state of bookingService.js so you can
+  see the complete function in one place:
+
+  Read 1 file (ctrl+o to expand)
+
+● 26 commits, 41 tests passing. Here's the shape of what was built:
+
+  - Booking model: 6 fields (user, event, tickets, totalPrice, bookedAt, status)
+  - bookEvent: validates → existence → not-past → atomic decrement → create
+  booking
+  - cancelBooking: existence → ownership → not-already-cancelled → not-past →
+  restore seats
+  - Routes: POST /api/events/:id/book, GET /api/bookings/me, POST 
+  /api/bookings/:id/cancel
+
+  Behavior 3 note: its RED test passed immediately because behavior 1 already
+  stored totalPrice immutably — no extra GREEN commit needed there.
+
+  What I didn't check: the concurrent test relies on Atlas network latency for
+  the race to materialize; it's reliable against Atlas but would likely be flaky
+  against localhost:27017. The cancel endpoint has no 404 guard for a fake
+  bookingId — that was out of scope but worth noting.
+
+✻ Baked for 7m 31s
+※ recap: All 13 booking behaviors are tested and implemented with strict TDD across 26 commits. Next step is building the React frontend. (disable recaps in /config)
+
+❯ Two small TDD cycles:                                                         
+                                                                                
+  Cancelling a booking id that doesn't exist → 404. Also, an invalid id format  
+  → 404 rather than 500.                                                        
+  Make the concurrency test independent of network timing: create an event with 
+  3 seats, fire 10 booking requests of 1 ticket each at once with Promise.all,  
+  and assert exactly 3 succeed, 7 get 400, and seatsAvailable ends at 0.        
+
+● Let me read the current test file and service to know exactly where to insert.
+
+  Read 2 files (ctrl+o to expand)
+
+● Good. I have the full picture. Here's the plan:
+
+  - Cycle 1 RED: add two cancel tests — non-existent ObjectId (already passes,
+  like behavior 3) and invalid format (genuinely fails: Mongoose throws
+  CastError → 500 not 404). GREEN: add mongoose.isValidObjectId guard at top of
+  cancelBooking.
+  - Cycle 2 RED: replace the 2-request/1-seat test with 10-requests/3-seats. The
+  atomic findOneAndUpdate already handles this correctly, so this test likely
+  passes immediately (same as behavior 3). Still documenting it as a
+  test-improvement RED commit.
+
+  ---
+  Cycle 1 — RED
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 18 lines
+      211  
+      212      expect(res.status).toBe(400);
+      213    });
+      214 +                                                              
+      215 +  it('returns 404 when cancelling a non-existent booking id', 
+          +async () => {                                                 
+      216 +    const fakeId = new mongoose.Types.ObjectId();             
+      217 +                                                              
+      218 +    const res = await request(app)                            
+      219 +      .post(`/api/bookings/${fakeId}/cancel`)                 
+      220 +      .set('Authorization', `Bearer ${userToken}`);           
+      221 +                                                              
+      222 +    expect(res.status).toBe(404);                             
+      223 +  });                                                         
+      224 +                                                              
+      225 +  it('returns 404 for an invalid booking id format', async () 
+          +=> {                                                          
+      226 +    const res = await request(app)                            
+      227 +      .post('/api/bookings/not-a-valid-id/cancel')            
+      228 +      .set('Authorization', `Bearer ${userToken}`);           
+      229 +                                                              
+      230 +    expect(res.status).toBe(404);                             
+      231 +  });                                                         
+      232  });
+      233  
+      234  describe('concurrent booking', () => {
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● RED — invalid format → 500 (Mongoose CastError not caught). Non-existent
+  ObjectId test already passes. Committing.
+
+  Committed c29c5c7, ran 1 shell command (ctrl+o to expand)
+
+● Cycle 1 — GREEN
+
+  mongoose.isValidObjectId guards before the DB call. The existing if (!booking)
+  already handles the non-existent case; this only adds the malformed-id guard.
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 1 line
+      1 +const mongoose = require('mongoose');                           
+      2  const Booking = require('../models/Booking');
+      3  const Event = require('../models/Event');
+      4  
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Added 2 lines
+      31  }
+      32  
+      33  async function cancelBooking(userId, bookingId) {
+      34 +  if (!mongoose.isValidObjectId(bookingId))                    
+      35 +    throw { status: 404, message: 'Booking not found' };       
+      36    const booking = await Booking.findById(bookingId).populate('e
+          vent');
+      37    if (!booking)
+      38      throw { status: 404, message: 'Booking not found' };
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● 43/43. Committing.
+
+  Committed 7417b3b, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  Cycle 2 — replace the concurrent test
+
+  Replace the 2-request/1-seat test with 10-requests/3-seats. The user2Token
+  setup inside the old test is no longer needed — userToken works fine since the
+  system allows multiple bookings per user.
+
+● Update(backend\tests\bookings.test.js)
+  ⎿  Added 9 lines, removed 11 lines
+      232  });
+      233  
+      234  describe('concurrent booking', () => {
+      235 -  it('two simultaneous bookings for the last seat cannot overs
+          -ell', async () => {                                           
+      236 -    await request(app).post('/api/auth/register').send({ name:
+          - 'User2', email: 'user2@example.com', password: 'password123' 
+          -});                                                           
+      237 -    const { body: { token: user2Token } } = await request(app)
+          -.post('/api/auth/login').send({ email: 'user2@example.com', pa
+          -ssword: 'password123' });                                     
+      235 +  it('exactly 3 of 10 concurrent bookings succeed when only 3 
+          +seats remain', async () => {                                  
+      236 +    const { body: ev } = await postEvent(adminToken, { ...base
+          +Event(), seatsAvailable: 3 });                                
+      237  
+      239 -    const { body: ev } = await postEvent(adminToken, { ...base
+          -Event(), seatsAvailable: 1 });                                
+      238 +    const results = await Promise.all(                        
+      239 +      Array.from({ length: 10 }, () => bookTickets(userToken, 
+          +ev._id, 1))                                                   
+      240 +    );                                                        
+      241  
+      241 -    const [r1, r2] = await Promise.all([                      
+      242 -      bookTickets(userToken,  ev._id, 1),                     
+      243 -      bookTickets(user2Token, ev._id, 1),                     
+      244 -    ]);                                                       
+      242 +    const successes = results.filter(r => r.status === 201).le
+          +ngth;                                                         
+      243 +    const failures  = results.filter(r => r.status === 400).le
+          +ngth;                                                         
+      244 +    expect(successes).toBe(3);                                
+      245 +    expect(failures).toBe(7);                                 
+      246  
+      246 -    const statuses = [r1.status, r2.status].sort((a, b) => a -
+          - b);                                                          
+      247 -    expect(statuses).toEqual([201, 400]);                     
+      248 -                                                              
+      247      const Event = require('../src/models/Event');
+      248      const updated = await Event.findById(ev._id);
+      249      expect(updated.seatsAvailable).toBe(0);
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+● Passes immediately — the atomic findOneAndUpdate from behavior 13 handles 10
+  requests just as reliably as 2. Running the full suite to confirm no
+  regressions.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 43/43. Committing — this is a test-only improvement (no implementation change
+  needed), so a single commit rather than RED+GREEN.
+
+  Committed e384f16, ran 1 shell command (ctrl+o to expand)
+
+● Done. Here's what happened in each cycle:
+
+  Cycle 1 (genuine RED → GREEN):
+  - cancel("not-a-valid-id") → Mongoose threw a CastError → controller
+  returned 500. Fixed by adding mongoose.isValidObjectId(bookingId) at the top
+  of cancelBooking before the DB call. If invalid, throws { status: 404 }
+  immediately — same user-visible behavior as "not found".
+  - cancel(nonExistentValidId) already returned 404 (the existing if (!booking)
+  guard already handled it).
+
+  Cycle 2 (test improvement, no code change):
+  - The new test: 3 seats, 10 concurrent requests, asserts exactly successes===3
+  and failures===7 and seatsAvailable===0. This is network-timing-independent
+  because the count is enforced at the MongoDB layer by the atomic condition,
+  not by which request "wins the race" first.
+  - Already GREEN because behavior 13 implemented
+  findOneAndUpdate({seatsAvailable: {$gte: tickets}}, ...) — that condition is
+  evaluated atomically by MongoDB regardless of how many requests arrive
+  simultaneously.
+
+  What I didn't add: mongoose.isValidObjectId guard for bookEvent's eventId
+  parameter — a malformed event id would still 500 there. Not in scope, worth
+  noting for a later pass.
+
+✻ Churned for 5m 58s
+
+※ recap: Booking feature is complete with 43 passing tests covering all 15 behaviors including cancellation edge cases and atomic oversell prevention. Next: start the frontend. (disable recaps in /config)
+
+❯ One more cycle: RED tests that a malformed event id returns 404 for book,     
+  update, delete and add-seats. GREEN with the simplest fix. Then REFACTOR:     
+  move the ObjectId check into one shared middleware (e.g. validateObjectId)    
+  used by every :id route, including cancel, and remove the duplicated checks.  
+  Commit the refactor separately as "refactor: ...".                            
+
+● Let me read the event controller and routes before writing anything.
+
+  Read 1 file (ctrl+o to expand)
+
+● Good. The pattern is clear:
+  - update has try/catch → handleEventError → no CastError branch → 500
+  - remove and addSeatsHandler have no try/catch at all → 500
+  - book controller → err.status || 500 → 500
+
+  GREEN plan: add mongoose.isValidObjectId(req.params.id) guard at the top of
+  each of the 4 controller handlers. That's the minimum duplicated fix.
+
+  REFACTOR plan: extract those identical guards into a validateObjectId
+  middleware, wire it onto every :id route (including cancel), and delete every
+  isValidObjectId check from services and controllers.
+
+  ---
+  RED — four tests, one commit
+
+  I'll add all four to events.test.js (they're all about malformed event ids) in
+  a single new describe block.
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(backend\tests\events.test.js)  ⎿  Added 33 lines
+      274      expect(res.status).toBe(400);
+      275    });
+      276  });
+      277 +                                                              
+      278 +describe('malformed :id returns 404', () => {                 
+      279 +  it('PUT /api/events/:id returns 404 for a malformed id', asy
+          +nc () => {                                                    
+      280 +    const res = await request(app)                            
+      281 +      .put('/api/events/not-a-valid-id')                      
+      282 +      .set('Authorization', `Bearer ${adminToken}`)           
+      283 +      .send({ name: 'Updated' });                             
+      284 +    expect(res.status).toBe(404);                             
+      285 +  });                                                         
+      286 +                                                              
+      287 +  it('DELETE /api/events/:id returns 404 for a malformed id', 
+          +async () => {                                                 
+      288 +    const res = await request(app)                            
+      289 +      .delete('/api/events/not-a-valid-id')                   
+      290 +      .set('Authorization', `Bearer ${adminToken}`);          
+      291 +    expect(res.status).toBe(404);                             
+      292 +  });                                                         
+      293 +                                                              
+      294 +  it('POST /api/events/:id/add-seats returns 404 for a malform
+          +ed id', async () => {                                         
+      295 +    const res = await request(app)                            
+      296 +      .post('/api/events/not-a-valid-id/add-seats')           
+      297 +      .set('Authorization', `Bearer ${adminToken}`)           
+      298 +      .send({ seats: 1 });                                    
+      299 +    expect(res.status).toBe(404);                             
+      300 +  });                                                         
+      301 +                                                              
+      302 +  it('POST /api/events/:id/book returns 404 for a malformed id
+          +', async () => {                                              
+      303 +    const res = await request(app)                            
+      304 +      .post('/api/events/not-a-valid-id/book')                
+      305 +      .set('Authorization', `Bearer ${userToken}`)            
+      306 +      .send({ tickets: 1 });                                  
+      307 +    expect(res.status).toBe(404);                             
+      308 +  });                                                         
+      309 +});                                                           
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● All four fail with 500. Committing RED.
+
+  Committed 2f5b962, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  GREEN — minimum fix: guard at the top of each of the 4 controller handlers
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Added 1 line
+      1 +const mongoose = require('mongoose');                           
+      2  const { createEvent, getUpcomingEvents, searchEvents, updateEven
+         t, deleteEvent, addSeats } = require('../services/eventService')
+         ;
+      3  
+      4  function handleEventError(err, res) {
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Added 1 line
+      27  }
+      28  
+      29  async function update(req, res) {
+      30 +  if (!mongoose.isValidObjectId(req.params.id)) return res.stat
+         +us(404).json({ message: 'Not found' });                        
+      31    try {
+      32      const event = await updateEvent(req.params.id, req.body);
+      33      res.json(event);
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Added 1 line
+      37  }
+      38  
+      39  async function remove(req, res) {
+      40 +  if (!mongoose.isValidObjectId(req.params.id)) return res.stat
+         +us(404).json({ message: 'Not found' });                        
+      41    const event = await deleteEvent(req.params.id);
+      42    if (!event) return res.status(404).json({ message: 'Event not
+           found' });
+      43    res.json({ message: 'Event deleted' });
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Added 1 line
+      44  }
+      45  
+      46  async function addSeatsHandler(req, res) {
+      47 +  if (!mongoose.isValidObjectId(req.params.id)) return res.stat
+         +us(404).json({ message: 'Not found' });                        
+      48    const seats = req.body.seats;
+      49    if (!Number.isInteger(seats) || seats < 1) {
+      50      return res.status(400).json({ message: 'seats must be a who
+          le number ≥ 1' });
+
+● Now the book handler in bookingController:
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Added 1 line
+      1 +const mongoose = require('mongoose');                           
+      2  const { bookEvent, getMyBookings, cancelBooking } = require('../
+         services/bookingService');
+      3  
+      4  async function book(req, res) {
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Added 1 line
+      2  const { bookEvent, getMyBookings, cancelBooking } = require('../
+         services/bookingService');
+      3  
+      4  async function book(req, res) {
+      5 +  if (!mongoose.isValidObjectId(req.params.id)) return res.statu
+        +s(404).json({ message: 'Not found' });                          
+      6    try {
+      7      const booking = await bookEvent(req.user.id, req.params.id, 
+         req.body.tickets);
+      8      res.status(201).json(booking);
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 47/47. Committing GREEN.
+
+  Committed 7fc5218, ran 1 shell command (ctrl+o to expand)
+
+● ---
+  REFACTOR — validateObjectId middleware
+
+  Create the middleware, wire it into every :id route, and delete every
+  duplicated guard from controllers and the service.
+
+● Write(backend\src\middleware\validateObjectId.js)
+  ⎿  Wrote 9 lines to backend\src\middleware\validateObjectId.js
+      1 const mongoose = require('mongoose');
+      2 
+      3 function validateObjectId(req, res, next) {
+      4   if (!mongoose.isValidObjectId(req.params.id))
+      5     return res.status(404).json({ message: 'Not found' });
+      6   next();
+      7 }
+      8 
+      9 module.exports = validateObjectId;
+
+● Wire it into the events router and the bookings router, replacing the
+  in-controller guards:
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(backend\src\routes\events.js)
+  ⎿  Added 5 lines, removed 4 lines
+      1  const { Router } = require('express');
+      2  const authenticate = require('../middleware/authenticate');
+      3  const authorizeAdmin = require('../middleware/authorizeAdmin');
+      4 +const validateObjectId = require('../middleware/validateObjectId
+        +');                                                             
+      5  const { create, listUpcoming, search, update, remove, addSeatsHa
+         ndler } = require('../controllers/eventController');
+      6  const { book } = require('../controllers/bookingController');
+      7  
+     ...
+      10  router.get('/', listUpcoming);
+      11  router.get('/search', search);
+      12  router.post('/', authenticate, authorizeAdmin, create);
+      12 -router.put('/:id', authenticate, authorizeAdmin, update);      
+      13 -router.delete('/:id', authenticate, authorizeAdmin, remove);   
+      14 -router.post('/:id/add-seats', authenticate, authorizeAdmin, add
+         -SeatsHandler);                                                 
+      15 -router.post('/:id/book', authenticate, book);                  
+      13 +router.put('/:id', authenticate, authorizeAdmin, validateObject
+         +Id, update);                                                   
+      14 +router.delete('/:id', authenticate, authorizeAdmin, validateObj
+         +ectId, remove);                                                
+      15 +router.post('/:id/add-seats', authenticate, authorizeAdmin, val
+         +idateObjectId, addSeatsHandler);                               
+      16 +router.post('/:id/book', authenticate, validateObjectId, book);
+      17  
+      18  module.exports = router;
+
+  Read 1 file (ctrl+o to expand)
+
+● Update(backend\src\routes\bookings.js)
+  ⎿  Added 2 lines, removed 1 line
+       1  const { Router } = require('express');
+       2  const authenticate = require('../middleware/authenticate');
+       3 +const validateObjectId = require('../middleware/validateObjectI
+         +d');                                                           
+       4  const { myBookings, cancel } = require('../controllers/bookingC
+          ontroller');
+       5  
+       6  const router = Router();
+       7  
+       8  router.get('/me', authenticate, myBookings);
+       8 -router.post('/:id/cancel', authenticate, cancel);              
+       9 +router.post('/:id/cancel', authenticate, validateObjectId, canc
+         +el);                                                           
+      10  
+      11  module.exports = router;
+
+● Now remove all the duplicated guards — the 4 in the controllers and the one in
+  cancelBooking service:
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Removed 1 line
+      1 -const mongoose = require('mongoose');                           
+      1  const { createEvent, getUpcomingEvents, searchEvents, updateEven
+         t, deleteEvent, addSeats } = require('../services/eventService')
+         ;
+      2  
+      3  function handleEventError(err, res) {
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Removed 1 line
+      26  }
+      27  
+      28  async function update(req, res) {
+      29 -  if (!mongoose.isValidObjectId(req.params.id)) return res.stat
+         -us(404).json({ message: 'Not found' });                        
+      29    try {
+      30      const event = await updateEvent(req.params.id, req.body);
+      31      res.json(event);
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Removed 1 line
+      35  }
+      36  
+      37  async function remove(req, res) {
+      38 -  if (!mongoose.isValidObjectId(req.params.id)) return res.stat
+         -us(404).json({ message: 'Not found' });                        
+      38    const event = await deleteEvent(req.params.id);
+      39    if (!event) return res.status(404).json({ message: 'Event not
+           found' });
+      40    res.json({ message: 'Event deleted' });
+
+● Update(backend\src\controllers\eventController.js)
+  ⎿  Removed 1 line
+      41  }
+      42  
+      43  async function addSeatsHandler(req, res) {
+      44 -  if (!mongoose.isValidObjectId(req.params.id)) return res.stat
+         -us(404).json({ message: 'Not found' });                        
+      44    const seats = req.body.seats;
+      45    if (!Number.isInteger(seats) || seats < 1) {
+      46      return res.status(400).json({ message: 'seats must be a who
+          le number ≥ 1' });
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Removed 1 line
+      1 -const mongoose = require('mongoose');                           
+      1  const { bookEvent, getMyBookings, cancelBooking } = require('../
+         services/bookingService');
+      2  
+      3  async function book(req, res) {
+
+● Update(backend\src\controllers\bookingController.js)
+  ⎿  Removed 1 line
+      1  const { bookEvent, getMyBookings, cancelBooking } = require('../
+         services/bookingService');
+      2  
+      3  async function book(req, res) {
+      4 -  if (!mongoose.isValidObjectId(req.params.id)) return res.statu
+        -s(404).json({ message: 'Not found' });                          
+      4    try {
+      5      const booking = await bookEvent(req.user.id, req.params.id, 
+         req.body.tickets);
+      6      res.status(201).json(booking);
+
+● Now remove the isValidObjectId guard from cancelBooking in the service (the
+  middleware now handles it before the service is ever called):
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Removed 1 line
+      1 -const mongoose = require('mongoose');                           
+      1  const Booking = require('../models/Booking');
+      2  const Event = require('../models/Event');
+      3  
+
+● Update(backend\src\services\bookingService.js)
+  ⎿  Removed 2 lines
+      30  }
+      31  
+      32  async function cancelBooking(userId, bookingId) {
+      33 -  if (!mongoose.isValidObjectId(bookingId))                    
+      34 -    throw { status: 404, message: 'Booking not found' };       
+      33    const booking = await Booking.findById(bookingId).populate('e
+          vent');
+      34    if (!booking)
+      35      throw { status: 404, message: 'Booking not found' };
+
+  Ran 1 shell command (ctrl+o to expand)
+
+● 47/47. Committing the refactor.
+
+  Committed 128a5a6, ran 1 shell command (ctrl+o to expand)
+
+● Done. Here's what happened across the three commits:
+
+  RED — 4 tests, all returning 500 (Mongoose throws CastError on
+  findById/findByIdAndUpdate with a non-ObjectId string; nothing caught it).
+
+  GREEN — added mongoose.isValidObjectId(req.params.id) guard at the top of
+  update, remove, addSeatsHandler (eventController) and book
+  (bookingController). 4 duplicated checks.
+
+  REFACTOR — extracted those 4 identical lines into validateObjectId.js
+  middleware, inserted it in the route chain before each handler (:id/book, /:id
+  PUT/DELETE, /:id/add-seats, /:id/cancel), then deleted the 4 controller
+  guards and the isValidObjectId check that was in cancelBooking service. The
+  service no longer needs to know about ID format — that's the router's job now.
+
+  What I skipped: GET /api/events/:id doesn't exist in the spec so there's no
+  route to protect. bookEvent still does a non-guarded Event.findById(eventId)
+  for a valid-but-nonexistent event (already handled by if (!event) throw 404),
+  so no risk there.
+
+✻ Churned for 4m 17s
+
+※ recap: Booking feature is complete with 47 passing tests covering all 13 behaviors including cancellation rules and atomic oversell prevention. Next: start the frontend. (disable recaps in /config)
